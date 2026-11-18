@@ -95,9 +95,7 @@ export const drawBrushPreview = (canvas, { snapshotCurrentSettings }) => {
   const seq = getThisRenderSeq();
 
   // Resolution: same smoothnessFactor formula as the engine
-  // TODO: Expose smoothnessFactor formula through Wick.BrushUtils
-  const smoothness = 0.05 + (Math.pow(resT, 5) + 0.1 * resT * (1 - resT)) * 0.95;
-
+  const smoothness = window.Wick.Tools.BrushUtils.getSmoothnessFromResolution(resT);
   const stampSize = 35;
   const stepDist  = Math.max(2, stampSize * spacing - 1);
 

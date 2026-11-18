@@ -1,4 +1,7 @@
 Wick.Tools.BrushUtils = {
+    getSmoothnessFromResolution (t) {
+        return 0.05 + (Math.pow(t, 5) + 0.1*t*(1-t)) * 0.95;
+    },
     drawBrushShape (ctx, size, shape, style, args) {
         function applyStyles (path, pathScale=1) {
             if (path)
