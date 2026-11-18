@@ -36,6 +36,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
 
         this.BRUSH_STABILIZER_LEVEL = 3;
         this.POTRACE_RESOLUTION = 1.0; // kept for reference; runtime value comes from getSetting('brushPotraceDetail')
+        this.BRUSH_SCATTER_FACTOR = 1.4;
 
         this.MIN_PRESSURE = 0.14;
 
@@ -206,9 +207,9 @@ Wick.Tools.Brush = class extends Wick.Tool {
         this.croquisBrush.setRotateToDirection(rotationMode === 'path');
         this.croquisBrush.setRandomAngle(rotationMode === 'random');
         this.croquisBrush.setAngle(rotationMode === 'random' ? 0 : this.getSetting('brushRotationOffset'));
-        var scatterAmount = this.getSetting('brushScatterAmount') * 2.8;
-        this.croquisBrush.setNormalSpread(scatterAmount);
-        this.croquisBrush.setTangentSpread(scatterAmount);
+        var scatterAmount = this.getSetting('brushScatterAmount') * this.BRUSH_SCATTER_FACTOR;
+        this.croquisBrush.setNormalSpread(scatterAmount * 2);
+        this.croquisBrush.setTangentSpread(scatterAmount * 2);
         this.croquis.setToolStabilizeLevel(this.BRUSH_STABILIZER_LEVEL);
         this.croquis.setToolStabilizeWeight((this.getSetting('brushStabilizerWeight') / 100.0) + 0.3);
         this.croquis.setToolStabilizeInterval(1);
@@ -488,7 +489,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
         // the raw mouse path, so we expand by that extra amount too.
         var expand = this._getRealBrushSize();
         var scatterAmount = this.getSetting('brushScatterAmount');
-        expand += scatterAmount * 1.4 * this._getRealBrushSize() * this.canvasScaleFactor;
+        expand += scatterAmount * this.BRUSH_SCATTER_FACTOR * this._getRealBrushSize() * this.canvasScaleFactor;
         this.strokeBounds = this.strokeBounds.expand(expand);
     }
 
