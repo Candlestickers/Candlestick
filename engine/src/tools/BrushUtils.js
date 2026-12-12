@@ -115,7 +115,7 @@ Wick.Tools.BrushUtils = {
                 break;
             }
             case 'sparkle': {
-                var outerR2 = r, innerR2 = r * 0.12;
+                var outerR2 = r, innerR2 = r * 0.25;
                 ctx.beginPath();
                 for (var i2 = 0; i2 < 8; i2++) {
                     var a2 = (i2 * Math.PI / 4) - Math.PI / 2;

@@ -30,7 +30,7 @@ export const BRUSH_SHAPES = [
   { id: 'square',     name: 'Square',
     svg: <rect x="2" y="2" width="24" height="24"/> },
   { id: 'sparkle',    name: 'Sparkle',
-    svg: <polygon points="14,1 15.4,12.6 27,14 15.4,15.4 14,27 12.6,15.4 1,14 12.6,12.6"/> },
+    svg: <polygon points="14,1 16.6,11.7 27,14 16.6,16.6 14,27 11.7,16.6 1,14 11.7,11.7"/> },
   { id: 'leaf',       name: 'Leaf',
     svg: <path d="M14,2 Q26,14 14,26 Q2,14 14,2 Z"/> },
   { id: 'scatter',    name: 'Scatter',
