@@ -102,8 +102,9 @@ export const drawBrushPreview = (canvas, { snapshotCurrentSettings }) => {
   let _seed = 12345;
   const rand = () => { _seed = (_seed * 1664525 + 1013904223) & 0xffffffff; return (_seed >>> 0) / 0xffffffff; };
 
+  const SINE_AMPLITUDE_DIVISOR = 2.8, SINE_FREQUENCY = 2.5;
   const margin= stampSize + 4;
-  const amplitude = (H - stampSize * 2) / 2.8;
+  const amplitude = (H - stampSize * 2) / SINE_AMPLITUDE_DIVISOR;
   const pathW = W - margin * 2;
   const numSteps = Math.ceil(pathW / stepDist) + 1;
 
@@ -122,7 +123,7 @@ export const drawBrushPreview = (canvas, { snapshotCurrentSettings }) => {
     const sz = stampSize;
 
     let x = margin + t * pathW;
-    let y = H / 2 + Math.sin(t * Math.PI * 2.5) * amplitude;
+    let y = H / 2 + Math.sin(t * Math.PI * SINE_FREQUENCY) * amplitude;
 
     rand(); rand(); // consume position-jitter slots (not applied; potrace handles jaggedness via scale)
     const rotation = _brushPreviewRotation(rotationMode, rotationOffset, t, pathW, amplitude, rand);
