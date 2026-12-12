@@ -1172,6 +1172,7 @@ class Inspector extends Component {
   deleteSelectedShape = () => {
     const shape = this.props.getToolSetting('brushShape');
     if (!shape) return;
+    if (shape === 'circle') return;
     // Block deletion if any saved preset uses this shape
     const inUse = this.state.savedBrushes.some(b => b.shape === shape);
     if (inUse) {
