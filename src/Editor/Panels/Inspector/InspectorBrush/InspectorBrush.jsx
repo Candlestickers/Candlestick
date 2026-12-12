@@ -33,8 +33,6 @@ export const BRUSH_SHAPES = [
     svg: <polygon points="14,1 16.6,11.7 27,14 16.6,16.6 14,27 11.7,16.6 1,14 11.7,11.7"/> },
   { id: 'leaf',       name: 'Leaf',
     svg: <path d="M14,2 Q26,14 14,26 Q2,14 14,2 Z"/> },
-  { id: 'scatter',    name: 'Scatter',
-    svg: <><circle cx="14" cy="14" r="4"/><circle cx="7" cy="8" r="3"/><circle cx="21" cy="8" r="2.5"/><circle cx="7" cy="20" r="3"/><circle cx="21" cy="20" r="2.5"/></> },
 ];
 
 export const ROTATION_MODE_OPTIONS = [
