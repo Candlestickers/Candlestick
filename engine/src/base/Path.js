@@ -115,10 +115,11 @@ Wick.Path = class extends Wick.Base {
 
     _deserialize(data) {
         super._deserialize(data);
-        this.json = data.json;
         this._fontStyle = data.fontStyle || 'normal';
         this._fontWeight = data.fontWeight || 400;
         this._isPlaceholder = data.isPlaceholder;
+        // Update JSON after font style/weight because setting this.json triggers a render
+        this.json = data.json;
     }
 
     /**
