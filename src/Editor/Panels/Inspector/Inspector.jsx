@@ -1439,7 +1439,7 @@ class Inspector extends Component {
       return (
         <div className="docked-pane inspector" aria-label="Inspector Panel">
           <div className="inspector-title-container">
-            <InspectorTitle type="brush" title={(() => { const { savedBrushes, selectedBrushIndex } = this.state; return (selectedBrushIndex !== null && savedBrushes[selectedBrushIndex]?.name) || 'Brush Sets'; })()} />
+            <InspectorTitle type="brush" title="Brush Tool" />
           </div>
           <div className="inspector-body">
             <InspectorBrush
