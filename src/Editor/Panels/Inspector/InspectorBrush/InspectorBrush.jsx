@@ -168,16 +168,6 @@ export default function InspectorBrush ({
               </div>
             </div>
         </div>
-        {/* Download Brush button — edit mode only */}
-        <div className="inspector-item" style={{ marginTop: '4px' }}>
-          <InspectorActionButton action={{
-            id: 'brush-download',
-            icon: 'brush-black',
-            tooltip: 'Download Brush',
-            color: 'inspector',
-            action: downloadBrush,
-          }} />
-        </div>
       </>
     );
   }
@@ -277,18 +267,6 @@ export default function InspectorBrush ({
             </PopupMenu>
           </div>
         </div>
-        {/* Edit Brush button */}
-        {canEdit && (
-          <div className="inspector-item">
-            <InspectorActionButton action={{
-              id: 'brush-edit-save',
-              icon: 'pencil-black',
-              tooltip: 'Edit Brush',
-              color: 'inspector',
-              action: editBrush,
-            }} />
-          </div>
-        )}
       </>
     );
   }
@@ -317,6 +295,28 @@ export default function InspectorBrush ({
         />
       </div>
       {isEditingBrush ? renderBrushEditing() : renderBrushBrowsing()}
+      {/* Edit Brush button */}
+      {canEdit && !isEditingBrush && (
+        <div className="inspector-item">
+          <InspectorActionButton action={{
+            id: 'brush-edit-save',
+            icon: 'pencil-black',
+            tooltip: 'Edit Brush',
+            color: 'inspector',
+            action: editBrush,
+          }} />
+        </div>
+      )}
+      {/* Download Brush button */}
+      <div className="inspector-item">
+        <InspectorActionButton action={{
+          id: 'brush-download',
+          icon: 'brush-black',
+          tooltip: 'Download Brush',
+          color: 'inspector',
+          action: downloadBrush,
+        }} />
+      </div>
       {/* Hidden file input for importing .cbrush files */}
       <input
         type="file"
