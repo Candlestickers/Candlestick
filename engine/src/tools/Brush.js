@@ -632,7 +632,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
     _buildBrushTipCanvas (shape) {
         // Same as size passed to Croquis
         const maxStampSize = this._getRealBrushSize() * this.canvasScaleFactor;
-        var canvasSize = maxStampSize;
+        var canvasSize = Math.max(maxStampSize, 64);
         var canvas = document.createElement('canvas');
         canvas.width = canvas.height = canvasSize;
         var ctx = canvas.getContext('2d');
