@@ -201,7 +201,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
         this.croquisBrush.setColor(this.getSetting('fillColor').hex);
         this.croquisBrush.setSpacing(this.getSetting('brushSpacing'));
         var brushShape = this.getSetting('brushShape');
-        this.croquisBrush.setImage(this._buildBrushTipCanvas(brushShape));
+        this.croquisBrush.setImage(this._brushTipCroquisDrawFunction(brushShape));
         var rotationMode = this.getSetting('brushRotationMode');
         this.croquisBrush.setRotateToDirection(rotationMode === 'path');
         this.croquisBrush.setRandomAngle(rotationMode === 'random');
@@ -626,25 +626,17 @@ Wick.Tools.Brush = class extends Wick.Tool {
     }
 
     /**
-     * Build a canvas stamp for a given brush shape name.
-     * Returns null for 'circle' so Croquis uses its built-in drawCircle.
+     * Returns a function that Croquis uses to draw the brush tip.
      */
-    _buildBrushTipCanvas (shape) {
-        // Same as size passed to Croquis
-        const maxStampSize = this._getRealBrushSize() * this.canvasScaleFactor;
-        var canvasSize = Math.max(Math.round(maxStampSize), 64);
-        var canvas = document.createElement('canvas');
-        canvas.width = canvas.height = canvasSize;
-        var ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-
-        ctx.save();
-        ctx.translate(canvasSize / 2, canvasSize / 2);
-        var shapeWasDrawn = Wick.Tools.BrushUtils.drawBrushShape(ctx, canvasSize, shape, fill => {
-            fill();
-        });
-        ctx.restore();
-
-        return shapeWasDrawn ? canvas : null;
+    _brushTipCroquisDrawFunction (shape) {
+        return (ctx, width) => {
+            // Croquis coordinates are [0, width], drawBrushShapes is [-width/2, width/2]
+            ctx.save();
+            ctx.translate(width/2, width/2);
+            Wick.Tools.BrushUtils.drawBrushShape(ctx, width, shape, fill => {
+                fill();
+            }, { fallback: 'circle' });
+            ctx.restore();
+        }
     }
 }
