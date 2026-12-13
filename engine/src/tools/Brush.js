@@ -630,7 +630,9 @@ Wick.Tools.Brush = class extends Wick.Tool {
      * Returns null for 'circle' so Croquis uses its built-in drawCircle.
      */
     _buildBrushTipCanvas (shape) {
-        var canvasSize = 64;
+        // Same as size passed to Croquis
+        const maxStampSize = this._getRealBrushSize() * this.canvasScaleFactor;
+        var canvasSize = maxStampSize;
         var canvas = document.createElement('canvas');
         canvas.width = canvas.height = canvasSize;
         var ctx = canvas.getContext('2d');
