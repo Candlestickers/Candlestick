@@ -1260,7 +1260,6 @@ class Inspector extends Component {
 
   applyBrush = (brush) => {
     this.props.setToolSetting('brushShape', brush.shape);
-    this.props.setToolSetting('brushSize', brush.brushSize);
     this.props.setToolSetting('brushResolution', brush.brushResolution);
     this.props.setToolSetting('brushSpacing', brush.brushSpacing);
     this.props.setToolSetting('brushScatterAmount', brush.brushScatterAmount);
