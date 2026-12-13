@@ -151,7 +151,10 @@ class Inspector extends Component {
       }
     });
     localForage.getItem('WICK.BRUSHPRESETS').then(saved => {
-      const brushes = (saved && Array.isArray(saved) && saved.length > 0) ? saved : DEFAULT_BRUSHES;
+      const savedBrushes = (saved && Array.isArray(saved) && saved.length > 0) ? saved : DEFAULT_BRUSHES;
+      const brushes = (savedBrushes.some(brush => (brush && brush.isPresetBrush)))
+        ? savedBrushes
+        : [...DEFAULT_BRUSHES, ...savedBrushes];
       localForage.getItem('WICK.BRUSHPRESETS.selectedIndex').then(idx => {
         const validIdx = (typeof idx === 'number' && idx >= 0 && idx < brushes.length) ? idx : null;
         // Restore visual selection only — ToolSettings already restores each
@@ -1154,6 +1157,7 @@ class Inspector extends Component {
   exportBrush = (brush) => {
     if (!brush) return;
     const exportData = { ...brush };
+    delete exportData.isPresetBrush;
     // Embed custom shape data so it can be re-imported on another machine
     if (brush.shape && brush.shape.startsWith('custom_')) {
       const shapeData = this.state.customShapes.find(cs => cs.id === brush.shape);
@@ -1215,6 +1219,7 @@ class Inspector extends Component {
   deleteSelectedBrush = () => {
     const { savedBrushes, selectedBrushIndex } = this.state;
     if (selectedBrushIndex === null) return;
+    if (savedBrushes[selectedBrushIndex].isPresetBrush) return;
     if (savedBrushes.length <= 1) return; // keep at least one preset
     const updated = savedBrushes.filter((_, i) => i !== selectedBrushIndex);
     const newIndex = Math.min(selectedBrushIndex, updated.length - 1);
@@ -1231,6 +1236,7 @@ class Inspector extends Component {
       name: selectedBrushIndex !== null ? savedBrushes[selectedBrushIndex].name : `Brush ${savedBrushes.length + 1}`,
       ...this.getBrushPropertySettings(),
       fillColorRgba: (() => { try { return this.props.getToolSetting('fillColor').rgba; } catch(e) { return '#000000'; } })(),
+      isPresetBrush: savedBrushes[selectedBrushIndex]?.isPresetBrush
     };
     if (selectedBrushIndex !== null) {
       const updated = [...savedBrushes];
@@ -1466,6 +1472,7 @@ class Inspector extends Component {
               }}
               renameSelectedBrush={(name) => {
                 if (this.state.selectedBrushIndex === null) return;
+                if (this.state.savedBrushes[this.state.selectedBrushIndex].isPresetBrush) return;
                 const updated = [...this.state.savedBrushes];
                 updated[this.state.selectedBrushIndex] = { ...updated[this.state.selectedBrushIndex], name };
                 this.setState({ savedBrushes: updated });

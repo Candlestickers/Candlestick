@@ -21,6 +21,7 @@ export default function InspectorBrushList ({
             const active = selectedBrushIndex === i;
             const shape = shapeMap[brush.shape] || shapeMap['circle'];
             const tipId = `brush-tip-${i}`;
+            const showDeleteBadge = active && savedBrushes.length > 1 && !brush.isPresetBrush;
             return (
               <div
                 key={i}
@@ -42,7 +43,7 @@ export default function InspectorBrushList ({
                 <ReactTooltip id={tipId} type='info' place='bottom' effect='solid' aria-haspopup='true' className="wick-tooltip">
                   <span>{brush.name || 'Brush'}</span>
                 </ReactTooltip>
-                {active && savedBrushes.length > 1 && <InspectorBrushTileDeleteBadge onDelete={deleteSelectedBrush}/>}
+                {showDeleteBadge && <InspectorBrushTileDeleteBadge onDelete={deleteSelectedBrush}/>}
                 <svg width="22" height="22" viewBox="0 0 28 28" style={{ display: 'block' }}>
                   <g fill="white">{shape.svg}</g>
                 </svg>

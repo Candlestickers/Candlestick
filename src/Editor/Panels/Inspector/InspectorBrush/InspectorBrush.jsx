@@ -21,7 +21,7 @@ export const DEFAULT_BRUSH_PROPS = {
   fillColorRgba: '#000000',
 };
 export const DEFAULT_BRUSHES = [
-  { name: 'Basic', ...DEFAULT_BRUSH_PROPS },
+  { name: 'Basic', ...DEFAULT_BRUSH_PROPS, isPresetBrush: true },
 ];
 
 export const BRUSH_SHAPES = [
@@ -81,6 +81,7 @@ export default function InspectorBrush ({
   const availableShapes = [...availableDefaultShapes, ...svgCustomShapes];
 
   function renderBrushEditing () {
+    const isPresetBrush = savedBrushes[selectedBrushIndex]?.isPresetBrush;
     return (
       <>
         <div className="inspector-item">
@@ -94,27 +95,30 @@ export default function InspectorBrush ({
             inputProps={getToolSettingRestrictions('brushResolution')}
             onReset={() => setToolSetting('brushResolution', 0.75)}
           />
-          <InspectorNumericSlider
-            tooltip="Spacing"
-            icon="brushspacing"
-            label="Link"
-            val={getToolSetting('brushSpacing')}
-            onChange={(val) => setToolSetting('brushSpacing', val)}
-            inputProps={getToolSettingRestrictions('brushSpacing')}
-            onReset={() => setToolSetting('brushSpacing', 0.2)}
-          />
-          <InspectorNumericSlider
-            tooltip="Scatter Amount"
-            icon="brushscatter"
-            label="Spread"
-            val={getToolSetting('brushScatterAmount')}
-            onChange={(val) => setToolSetting('brushScatterAmount', val)}
-            inputProps={getToolSettingRestrictions('brushScatterAmount')}
-            onReset={() => setToolSetting('brushScatterAmount', 0)}
-          />
+          {/* Non-preset brush sliders */}
+          {!isPresetBrush && (<>
+            <InspectorNumericSlider
+              tooltip="Spacing"
+              icon="brushspacing"
+              label="Link"
+              val={getToolSetting('brushSpacing')}
+              onChange={(val) => setToolSetting('brushSpacing', val)}
+              inputProps={getToolSettingRestrictions('brushSpacing')}
+              onReset={() => setToolSetting('brushSpacing', 0.2)}
+            />
+            <InspectorNumericSlider
+              tooltip="Scatter Amount"
+              icon="brushscatter"
+              label="Spread"
+              val={getToolSetting('brushScatterAmount')}
+              onChange={(val) => setToolSetting('brushScatterAmount', val)}
+              inputProps={getToolSettingRestrictions('brushScatterAmount')}
+              onReset={() => setToolSetting('brushScatterAmount', 0)}
+            />
+          </>)}
         </div>
         {/* Edit-only: rotation mode + offset -H.A */}
-        <div className="inspector-item">
+        {!isPresetBrush && (<div className="inspector-item">
           <InspectorSelector
             tooltip="Rotation"
             type="select"
@@ -133,14 +137,14 @@ export default function InspectorBrush ({
               // onReset={() => setToolSetting('brushRotationOffset', 0)}
             />
           )}
-        </div>
+        </div>)}
         {/* Edit-only: shape picker */}
-        <InspectorBrushShapePicker
+        {!isPresetBrush && (<InspectorBrushShapePicker
           availableShapes={availableShapes}
           currentShape={getToolSetting('brushShape')}
           setShape={shape => setToolSetting('brushShape', shape)}
           deleteSelectedShape={deleteSelectedShape}
-        />
+        />)}
         {/* Cancel + Save Brush side by side while editing */}
         <div className="inspector-item">
             <div style={{ display: 'flex', flexDirection: 'row', gap: '6px', width: '100%' }}>
@@ -291,8 +295,8 @@ export default function InspectorBrush ({
 
   return (
     <div>
-      {/* Brush name input — only in edit mode */}
-      {isEditingBrush && (
+      {/* Brush name input — only in edit mode, and never for preset brushes */}
+      {isEditingBrush && !savedBrushes[selectedBrushIndex]?.isPresetBrush && (
         <div className="inspector-item">
           <InspectorTextInput
             tooltip="Name"
