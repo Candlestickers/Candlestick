@@ -375,18 +375,23 @@ Wick.Tools.Brush = class extends Wick.Tool {
     }
 
     /* Generate a cursor that matches the active brush shape. */
-    _regenCursor () {
+    _regenCursor (delta) {
         var size = this._getRealBrushSize();
         var color = this.getSetting('fillColor').hex;
         var transparent = this.getSetting('pressureEnabled');
         var shape = this.getSetting('brushShape') || 'circle';
-        this.cachedCursor = this._createShapedCursor(color, size, transparent, shape);
+
+        const rotationMode = this.getSetting('brushRotationMode');
+        var rotation = rotationMode === 'random' ? 0 : this.getSetting('brushRotationOffset');
+        this.cachedCursor = this._createShapedCursor(color, size, transparent, shape, rotation);
         this.setCursor(this.cachedCursor);
     }
 
-    _createShapedCursor (color, size, transparent, shape) {
+    _createShapedCursor (color, size, transparent, shape, rotation) {
         // Use same coordinate system as _buildBrushTipCanvas
         var canvasSize = Math.max(Math.round(size) + 4, 10);
+        var shapeSize = canvasSize;
+        canvasSize *= Math.SQRT2 * Math.sin(((rotation % 90 + 90) % 90 + 45) * Math.PI / 180);
         var canvas = document.createElement('canvas');
         canvas.width = canvasSize; canvas.height = canvasSize;
         var ctx = canvas.getContext('2d');
@@ -395,7 +400,8 @@ Wick.Tools.Brush = class extends Wick.Tool {
 
         ctx.save();
         ctx.translate(canvasSize / 2, canvasSize / 2);
-        Wick.Tools.BrushUtils.drawBrushShape(ctx, canvasSize - 4, shape, (fill, stroke, pathScale) => {
+        ctx.rotate(rotation * Math.PI / 180);
+        Wick.Tools.BrushUtils.drawBrushShape(ctx, shapeSize - 4, shape, (fill, stroke, pathScale) => {
             if (transparent) {
                 ctx.strokeStyle = '#000000';
                 ctx.lineWidth = 1.5 / pathScale;
@@ -411,6 +417,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
                 stroke();
             }
         }, { fallback: 'circle' });
+        ctx.restore();
         
         var hotspot = Math.round(canvasSize / 2);
         return 'url(' + canvas.toDataURL() + ') ' + hotspot + ' ' + hotspot + ', default';
