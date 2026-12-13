@@ -156,7 +156,8 @@ class Inspector extends Component {
         ? savedBrushes
         : [...DEFAULT_BRUSHES, ...savedBrushes];
       localForage.getItem('WICK.BRUSHPRESETS.selectedIndex').then(idx => {
-        const validIdx = (typeof idx === 'number' && idx >= 0 && idx < brushes.length) ? idx : null;
+        const validIdx = (typeof idx === 'number' && idx >= 0 && idx < brushes.length) ? idx : 
+          (DEFAULT_BRUSHES.length > 0 ? 0 : null);
         // Restore visual selection only — ToolSettings already restores each
         // individual setting (brushSize, brushResolution, etc.) from its own
         // localforage keys, so calling applyBrush here would race and overwrite them.
@@ -176,7 +177,11 @@ class Inspector extends Component {
 
     if (this.props.activeTool === 'brush') {
       const justSwitchedToBrush = prevProps.activeTool !== 'brush';
-      if (justSwitchedToBrush) this._lastPreviewSettings = null;
+      if (justSwitchedToBrush) {
+        this._lastPreviewSettings = null;
+        const selectedBrush = this.state.savedBrushes[this.state.selectedBrushIndex];
+        if (!this.state.isEditingBrush && selectedBrush) this.applyBrush(selectedBrush);
+      }
       if (this.previewSettingsHaveChanged()) this.updateBrushPreview();
     }
 
