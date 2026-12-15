@@ -208,6 +208,17 @@ class EditorSettings extends Component {
               }
             }}
           />
+          Audio Scrubbing:
+          <WickInput
+            type="select"
+            id="onion-skin-style"
+            value={this.props.getToolSetting('audioScrubbingEnabled')}
+            options={[
+              { label: 'enabled', value: true },
+              { label: 'disabled', value: false }
+            ]}
+            onChange={(val) => {this.props.setToolSetting('audioScrubbingEnabled', val.value)}}
+          />
         </div>
       </div>
     )

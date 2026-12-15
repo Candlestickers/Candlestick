@@ -1442,6 +1442,10 @@ orderDynamicFrames() {
 
     playAudioScrubSounds () {
         if (this.playing) return;
+        if (!this.toolSettings.getSetting('audioScrubbingEnabled')) {
+            this.stopAudioScrubSounds();
+            return;
+        }
         this.activeTimeline.layers.forEach(layer => {
             // If audioScrubSounds doesn't have a sound for this layer:
             //     Create a new sound object
