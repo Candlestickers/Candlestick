@@ -553,6 +553,17 @@ class HotKeyInterface extends Object {
       });
     }
 
+    document.addEventListener('mousedown', (e) => {
+      if(e && e.button === 1) {
+        this.editor.setActiveTool("pan");
+      }
+    });
+    document.addEventListener('mouseup', (e) => {
+      if(e && e.button === 1) {
+        this.editor.activateLastTool();
+      }
+    });
+
     // Emergency stopgap to make sure the repeat timers don't get stuck
     document.addEventListener('keyup', () => {
       this.finishRepeating();
