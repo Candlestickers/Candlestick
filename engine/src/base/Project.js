@@ -1492,6 +1492,7 @@ orderDynamicFrames() {
             if (startNewSound) {
                 // Initializing an object (entering frame or audio scrubbing first time)
                 this.audioScrubSounds[layer.uuid] = {
+                    project: this,
                     frameUUID,
                     soundAsset,
                     soundID: null,
@@ -1508,13 +1509,13 @@ orderDynamicFrames() {
                             this.soundID = soundAsset.play(options);
                         }
                         // frame length in ms
-                        this.autostopID = setTimeout(this.stopSound, 1000 / soundAsset.project.framerate);
+                        this.autostopID = setTimeout(this.stopSound, 1000 / this.project.framerate);
                     },
                     stopSound () {
                         // Stop sound asset and clean up
                         soundAsset.stop(this.soundID);
                         clearTimeout(this.autostopID);
-                        delete soundAsset.project.audioScrubSounds[layer.uuid];
+                        delete this.project.audioScrubSounds[layer.uuid];
                     }
                 }
             }
