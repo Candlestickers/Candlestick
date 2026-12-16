@@ -557,7 +557,7 @@ class HotKeyInterface extends Object {
       if(e && e.button === 1) {
         this.editor.setActiveTool("pan");
       }
-    });
+    }, true);
     document.addEventListener('mouseup', (e) => {
       if(e && e.button === 1) {
         this.editor.activateLastTool();
