@@ -553,6 +553,7 @@ class HotKeyInterface extends Object {
       });
     }
 
+    // activate/deactivate pan with middle-clicking
     document.addEventListener('mousedown', (e) => {
       if(e && e.button === 1) {
         this.editor.setActiveTool("pan");
