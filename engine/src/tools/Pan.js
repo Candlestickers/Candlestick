@@ -59,7 +59,7 @@ Wick.Tools.Pan = class extends Wick.Tool {
             this._gestureInterrupted = true;
             return;
         }
-        
+
         var d = e.downPoint.subtract(e.point);
         this.paper.view.center = this.paper.view.center.add(d);
     }
