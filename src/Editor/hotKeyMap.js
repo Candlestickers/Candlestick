@@ -491,7 +491,7 @@ class HotKeyInterface extends Object {
       'activate-eyedropper': (() => this.editor.setActiveTool("eyedropper")),
       'deactivate-eyedropper': this.editor.activateLastTool,
       'activate-pan': (() => this.editor.setActiveTool("pan")),
-      'deactivate-pan': this.editor.activateLastTool,
+      'deactivate-pan': (() => { this.editor.project.activeTool.fireEvent({eventName: 'canvasViewTransformed'}); this.editor.activateLastTool(); }),
       'activate-zoom': (() => this.editor.setActiveTool("zoom")),
       'delete': this.editor.deleteSelectedObjects,
       'preview-play-toggle': this.editor.togglePreviewPlaying,
