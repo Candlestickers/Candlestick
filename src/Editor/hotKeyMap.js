@@ -559,7 +559,7 @@ class HotKeyInterface extends Object {
       }
     }, true);
     document.addEventListener('mouseup', (e) => {
-      if(e && e.button === 1 && this.editor.lastUsedTool === "pan") {
+      if(e && e.button === 1 && this.editor.project.activeTool.name === "pan") {
         this.editor.activateLastTool();
       }
     });
