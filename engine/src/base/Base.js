@@ -223,6 +223,8 @@ Wick.Base = class {
 
             var asset = Wick.Base.fromData(assetData, project);
             project.addAsset(asset);
+            // Load a SoundAsset so that the waveform generates
+            if (asset instanceof Wick.SoundAsset) asset.load(() => {});
         });
 
         var object = Wick.Base.fromData(exportData.object, project);
