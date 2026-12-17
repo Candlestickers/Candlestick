@@ -144,9 +144,11 @@ Wick.GUIElement.FrameGhost = class extends Wick.GUIElement.Ghost {
                 }
             });
 
-            // only move playhead if at least one frame actually moved (and wasn't deleted out of bounds)
+            // only move active layer and playhead if at least one frame actually moved (and wasn't deleted out of bounds)
             if(relocated) {
+                timeline.activeLayerIndex += this.moveRows + addedLayersAbove;
                 timeline.playheadPosition += this.moveCols;
+
                 // scroll timeline down so the original layers are visible if layers were added above
                 this.project.scrollY += addedLayersAbove * this.gridCellHeight;
             }
