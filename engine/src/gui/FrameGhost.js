@@ -24,8 +24,9 @@ Wick.GUIElement.FrameGhost = class extends Wick.GUIElement.Ghost {
         this._mainFrame = model;
         this._frames = model.project.selection.getSelectedObjects('Frame');
 
-        this.rejectIfOut = false;
-        this.addLayersBelow = true;
+        this._rejectIfOut = false;
+        this._addLayersBelow = true;
+        this._addLayersAbove = true;
     }
 
     draw () {
@@ -63,9 +64,9 @@ Wick.GUIElement.FrameGhost = class extends Wick.GUIElement.Ghost {
             let destinationLayer = frame.parentLayer.index + this.moveRows;
             // if rejecting out-of-bounds moves, start of frame cannot go out of bounds
             // if not, warn when the entire frame moves out of bounds
-            let frameCol = (this.rejectIfOut ? frame.start : frame.end) + this.moveCols;
+            let frameCol = (this._rejectIfOut ? frame.start : frame.end) + this.moveCols;
 
-            if((destinationLayer > frame.parentTimeline.layers.length - 1 && !this.addLayersBelow) || destinationLayer < 0 || frameCol < 1) {
+            if((destinationLayer > frame.parentTimeline.layers.length - 1 && !this._addLayersBelow) || (destinationLayer < 0 && !this._addLayersAbove) || frameCol < 1) {
                 ctx.fillStyle = Wick.GUIElement.FRAME_GHOST_NOT_ALLOWED_COLOR
                 ctx.strokeStyle = '#ff0000';
             } else {
@@ -90,11 +91,11 @@ Wick.GUIElement.FrameGhost = class extends Wick.GUIElement.Ghost {
 
         // if any frame goes out-of-bounds, movement may be rejected
         let reject = false;
-        if(this.rejectIfOut) {
+        if(this._rejectIfOut) {
             this._frames.forEach(frame => {
                 let destinationLayer = frame.parentLayer.index + this.moveRows;
                 // reject if frame goes out of bounds (except if adding layers below is allowed and the frame goes below)
-                if((destinationLayer >= timeline.layers.length && !this.addLayersBelow) || destinationLayer < 0 || frame.start + this.moveCols < 1)
+                if((destinationLayer >= timeline.layers.length && !this._addLayersBelow) || (destinationLayer < 0 && !this._addLayersAbove) || frame.start + this.moveCols < 1)
                     reject = true;
             });
         }
@@ -110,19 +111,27 @@ Wick.GUIElement.FrameGhost = class extends Wick.GUIElement.Ghost {
 
             // Add frames to new destinations
             let relocated = false;
+            let addedLayersAbove = 0; // need to track because adding layers on top changes the index of all layers
             this._frames.forEach(frame => {
                 // frame is fully to the left of the timeline: ignore
                 if(frame.end <= 0) {
                     selection.deselect(frame);
                 } else {
                     // add layers if necessary/allowed
-                    if(this.addLayersBelow && frame._originalLayerIndex + this.moveRows > 0) {
+                    if(this._addLayersBelow) {
                         while(timeline.layers.length < frame._originalLayerIndex + this.moveRows + 1) {
                             timeline.addLayer(new Wick.Layer());
                         }
                     }
+                    if(this._addLayersAbove) {
+                        while(frame._originalLayerIndex + this.moveRows + addedLayersAbove < 0) {
+                            timeline.addLayer(new Wick.Layer());
+                            timeline.moveLayer(timeline.layers[timeline.layers.length-1], 0);
+                            addedLayersAbove++;
+                        }
+                    }
 
-                    var layer = timeline.layers[frame._originalLayerIndex + this.moveRows];
+                    var layer = timeline.layers[frame._originalLayerIndex + this.moveRows + addedLayersAbove];
                     delete frame._originalLayerIndex;
 
                     // add frame if layer is there
