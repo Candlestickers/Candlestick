@@ -137,9 +137,10 @@ Wick.GUIElement.NumberLine = class extends Wick.GUIElement {
     /* Helper function for dragging the playhead around */
     _movePlayhead () {
         var timeline = this.project.model.activeTimeline;
+        const playheadMoved = timeline.playheadPosition !== Math.max(this.mousePlayheadPosition, 1);
         if(timeline.playheadPosition !== this.mousePlayheadPosition) {
             timeline.playheadPosition = this.mousePlayheadPosition;
-            this.project.model.playAudioScrubSounds();
+            if(playheadMoved) this.project.model.playAudioScrubSounds();
             this.projectWasSoftModified();
         }
     }

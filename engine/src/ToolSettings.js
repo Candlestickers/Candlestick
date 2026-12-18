@@ -106,7 +106,7 @@ Wick.ToolSettings = class {
         }, {
             type: "boolean",
             name: 'audioScrubbingEnabled',
-            default: false,
+            default: true,
         }, {
             type: "choice",
             name: 'brushMode',

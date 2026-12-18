@@ -214,8 +214,8 @@ class EditorSettings extends Component {
             id="onion-skin-style"
             value={this.props.getToolSetting('audioScrubbingEnabled')}
             options={[
-              { label: 'enabled', value: true },
-              { label: 'disabled', value: false }
+              { label: 'Enabled', value: true },
+              { label: 'Disabled', value: false }
             ]}
             onChange={(val) => {this.props.setToolSetting('audioScrubbingEnabled', val.value)}}
           />
