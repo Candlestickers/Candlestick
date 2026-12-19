@@ -63,6 +63,7 @@ Wick.Project = class extends Wick.Base {
         this._internalErrorMessages = [];
 
         this.soundsPlayed = []; // List of all sounds that have been played during this play through of the project.
+        this.audioScrubSounds = {}; // List of all sounds currently being played by audio scrubbing.
 
         this._mouseTargets = [];
 
@@ -1439,6 +1440,129 @@ orderDynamicFrames() {
         return this._muted;
     }
 
+    playAudioScrubSounds () {
+        if (this.playing) return;
+        if (!this.toolSettings.getSetting('audioScrubbingEnabled')) {
+            this.stopAudioScrubSounds();
+            return;
+        }
+        this.activeTimeline.layers.forEach(layer => {
+            // If audioScrubSounds doesn't have a sound for this layer:
+            //     Create a new sound object
+            // Else if the current frame doesn't have a sound:
+            //     Stop the previous sound
+            // Else if the active sound didn't change:
+            //     Move the sound to the new time
+            // Else if the active sound changed:
+            //     Stop the previous sound and create a new sound object
+            const frame = layer.activeFrame;
+            if (!frame) {
+                if (layer.uuid in this.audioScrubSounds) this.audioScrubSounds[layer.uuid].stopSound();
+                return;
+            }
+
+            const frameUUID = frame.uuid, soundAsset = frame.sound;
+            let stopPrevSound = false, startNewSound = false, moveExistingSound = false;
+            if (!(layer.uuid in this.audioScrubSounds)) {
+                // No sound currently playing for this layer
+                if (soundAsset) {
+                    // If the new frame has a sound, start playing it
+                    startNewSound = true;
+                    moveExistingSound = true;
+                }
+            }
+            else if (!soundAsset) {
+                // Sound currently playing, but new frame has no sound
+                stopPrevSound = true;
+            }
+            else if (frameUUID === this.audioScrubSounds[layer.uuid].frameUUID) {
+                // Stayed inside last frame with sound
+                moveExistingSound = true;
+            }
+            else {
+                // Switched to new frame with sound
+                stopPrevSound = true;
+                startNewSound = true;
+                moveExistingSound = true;
+            }
+
+            if (stopPrevSound) {
+                this.audioScrubSounds[layer.uuid].stopSound();
+            }
+            if (startNewSound) {
+                // Initializing an object (entering frame or audio scrubbing first time)
+                this.audioScrubSounds[layer.uuid] = {
+                    project: this,
+                    frameUUID,
+                    soundAsset,
+                    soundID: null,
+                    autostopID: null,
+                    soundStart: 0,
+                    soundStartFrame: 0,
+                    playSound (options) {
+                        const MS_PER_FRAME = 1000 / this.project.framerate;
+                        const STOP_SOUND_BUFFER = 17; // Let the sound play 17ms longer
+                        const MAX_SOUND_LAG = Math.max(500, MS_PER_FRAME);
+                        const MIN_SOUND_LENGTH = 1000 / 30;
+                        const resetSound = () => {
+                            this.soundStart = Date.now();
+                            this.soundStartFrame = this.project.activeTimeline.playheadPosition;
+                            this.autostopID = setTimeout(this.stopSound, Math.max(MS_PER_FRAME, MIN_SOUND_LENGTH) + STOP_SOUND_BUFFER);
+                        }
+                        if (this.autostopID) {
+                            const soundProgress = Date.now() - this.soundStart;
+                            const playheadEndBound = (this.project.activeTimeline.playheadPosition - this.soundStartFrame + 1) * MS_PER_FRAME;
+                            if (soundProgress <= playheadEndBound) {
+                                // Update the timeout, making sure the sound doesn't lag too far behind
+                                clearTimeout(this.autostopID);
+                                let adjustedTimeout = playheadEndBound - soundProgress;
+                                if (adjustedTimeout > MAX_SOUND_LAG) {
+                                    const overflow = adjustedTimeout - MAX_SOUND_LAG;
+                                    soundAsset._howl.seek(
+                                        soundAsset._howl.seek(this.soundID) + overflow / 1000,
+                                        this.soundID
+                                    );
+                                    this.soundStart = Date.now();
+                                    this.soundStartFrame = this.project.activeTimeline.playheadPosition + 1 - MAX_SOUND_LAG / MS_PER_FRAME;
+                                    adjustedTimeout = MAX_SOUND_LAG;
+                                }
+                                this.autostopID = setTimeout(this.stopSound, Math.max(adjustedTimeout, MIN_SOUND_LENGTH) + STOP_SOUND_BUFFER);
+                            } else {
+                                // Playhead moved behind sound
+                                clearTimeout(this.autostopID);
+                                soundAsset._howl.seek(options.seekMS / 1000, this.soundID);
+                                resetSound();
+                            }
+                        } else {
+                            // Initiate sound
+                            this.soundID = soundAsset.play(options);
+                            resetSound();
+                        }
+                    },
+                    stopSound () {
+                        // Stop sound asset and clean up
+                        soundAsset.stop(this.soundID);
+                        clearTimeout(this.autostopID);
+                        delete this.project.audioScrubSounds[layer.uuid];
+                    }
+                }
+            }
+            if (moveExistingSound) {
+                this.audioScrubSounds[layer.uuid].playSound({
+                    seekMS: frame.playheadSoundOffsetMS + frame.soundStart,
+                    volume: frame.soundVolume,
+                    loop: frame.soundLoop
+                });
+            }
+        });
+    }
+
+    stopAudioScrubSounds () {
+        for (const soundObj of Object.values(this.audioScrubSounds)) {
+            soundObj.stopSound();
+        }
+    }
+
     /**
      * Should the project render black bars around the canvas area?
      * (These only show up if the size of the window/element that the project
@@ -1567,6 +1691,7 @@ orderDynamicFrames() {
 
         this._playing = true;
         this.view.paper.view.autoUpdate = false;
+        this.stopAudioScrubSounds();
         this.orderDynamicFrames();
         if (this._tickIntervalID) {
             this.stop();
