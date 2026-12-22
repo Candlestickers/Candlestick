@@ -1501,8 +1501,8 @@ orderDynamicFrames() {
                     soundStartFrame: 0,
                     playSound (options) {
                         const MS_PER_FRAME = 1000 / this.project.framerate;
-                        const STOP_SOUND_BUFFER = 17; // Let the sound play 17ms longer
-                        const MAX_SOUND_LAG = Math.max(500, MS_PER_FRAME);
+                        const STOP_SOUND_BUFFER = 67;
+                        const MAX_SOUND_LAG = Math.max(200, MS_PER_FRAME);
                         const MIN_SOUND_LENGTH = 1000 / 30;
                         const resetSound = () => {
                             this.soundStart = Date.now();

@@ -184,7 +184,9 @@ Wick.GUIElement.FramesContainer = class extends Wick.GUIElement {
         // Move the playhead when the selection box is dragged.
         var newPlayhead = this.addFrameCol+1;
         if(this.model.playheadPosition !== newPlayhead) {
+            var prevPlayhead = this.model.playheadPosition;
             this.model.playheadPosition = newPlayhead;
+            if (newPlayhead !== prevPlayhead) this.model.project.playAudioScrubSounds();
             this.projectWasSoftModified();
         }
     }
@@ -211,7 +213,9 @@ Wick.GUIElement.FramesContainer = class extends Wick.GUIElement {
             newFrame.parentLayer.activate();
 
             // Move the playhead onto the new frame
+            var prevPlayheadPosition = this.model.projec.activeTimeline.playheadPosition;
             this.model.project.activeTimeline.playheadPosition = playheadPosition;
+            if (playheadPosition !== prevPlayheadPosition) this.model.project.playAudioScrubSounds();
 
             this.projectWasModified();
         } else {
