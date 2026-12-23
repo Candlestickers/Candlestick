@@ -52,27 +52,35 @@ margin, amplitude, pathW, numSteps) => {
 }
 
 // BRUSH PREVIEW— we're literally drawing a brush stroke here -H.A.
-let previewSeq = 0;
-const getThisRenderSeq = () => ++previewSeq;
-const thisRenderIsStale = (seq) => previewSeq !== seq;
-export const drawBrushPreview = (canvas, { snapshotCurrentSettings }) => {
+let renderIds = {};
+export const drawBrushPreview = (canvas, id, getSettings, args) => {
   if (!canvas) return;
+  if (typeof renderIds[id] !== 'number') renderIds[id] = 0;
+  const getThisRenderSeq = () => ++renderIds[id];
+  const thisRenderIsStale = (seq) => renderIds[id] !== seq;
+
+  let { size, scale, sineAmp, sineFreq, canvasMargin } = args || {};
+  
   // Size the canvas buffer to physical pixels so it's sharp on Retina/HiDPI displays.
   // Only touch canvas.width/height when they actually change — assigning to either,
   // even to the same value, implicitly clears the canvas, which would blank the
   // preview on every single slider tick before the new stroke is ready to draw.
+  scale = scale || 1;
   const dpr = window.devicePixelRatio || 1;
   const cssW = canvas.clientWidth  || 220;
   const cssH = canvas.clientHeight || 80;
-  const targetW = Math.round(cssW * dpr);
-  const targetH = Math.round(cssH * dpr);
-  if (canvas.width !== targetW || canvas.height !== targetH) {
-    canvas.width = targetW;
-    canvas.height = targetH;
+  const targetW = Math.round(cssW * dpr * scale);
+  const targetH = Math.round(cssH * dpr * scale);
+  // Don't blank the canvas yet, only when it's needed
+  const updateCanvasDimensions = () => {
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
   }
   const ctx = canvas.getContext('2d');
-  const W = canvas.width;
-  const H = canvas.height;
+  const W = targetW;
+  const H = targetH;
 
   // Background — use project background color
   let bgColor = '#1c1c1c';
@@ -84,10 +92,12 @@ export const drawBrushPreview = (canvas, { snapshotCurrentSettings }) => {
   // painted in one shot once ready, so the last good preview stays on screen
   // (no flicker) instead of flashing blank while potrace/the SVG image loads.
 
-  const { brushResolution: resT, brushSpacing: spacing,
+  const {
+    brushResolution: resT, brushSpacing: spacing,
     brushScatterAmount: scatterAmount,
     brushRotationMode: rotationMode, brushRotationOffset: rotationOffset, brushShape: shape,
-    fillColorRgba: brushColor } = snapshotCurrentSettings();
+    fillColorRgba: brushColor
+  } = getSettings();
 
   // Tag this render so that if an older, slower-to-resolve render finishes
   // after a newer one, it's dropped instead of painting stale content back
@@ -96,14 +106,14 @@ export const drawBrushPreview = (canvas, { snapshotCurrentSettings }) => {
 
   // Resolution: same smoothnessFactor formula as the engine
   const smoothness = window.Wick.Tools.BrushUtils.getSmoothnessFromResolution(resT);
-  const stampSize = 28;
+  const stampSize = size || 28;
   const stepDist  = Math.max(2, stampSize * spacing - 1);
 
   let _seed = 12345;
   const rand = () => { _seed = (_seed * 1664525 + 1013904223) & 0xffffffff; return (_seed >>> 0) / 0xffffffff; };
 
-  const SINE_AMPLITUDE_DIVISOR = 2.8, SINE_FREQUENCY = 2.5;
-  const margin= stampSize + 4;
+  const SINE_AMPLITUDE_DIVISOR = sineAmp || 2.8, SINE_FREQUENCY = sineFreq || 2.5;
+  const margin = stampSize + (canvasMargin || 4);
   const amplitude = (H - stampSize * 2) / SINE_AMPLITUDE_DIVISOR;
   const pathW = W - margin * 2;
   const numSteps = Math.ceil(pathW / stepDist) + 1;
@@ -164,6 +174,7 @@ export const drawBrushPreview = (canvas, { snapshotCurrentSettings }) => {
         // A newer preview render has since started — drop this now-stale result
         // instead of painting it over whatever that one has already drawn.
         if (thisRenderIsStale(seq)) return;
+        updateCanvasDimensions();
         ctx.fillStyle = bgColor;
         ctx.fillRect(0, 0, W, H);
         // Scale SVG back up to full preview size — low-res SVG drawn large = jagged edges visible
@@ -172,17 +183,20 @@ export const drawBrushPreview = (canvas, { snapshotCurrentSettings }) => {
       img.onerror = () => {
         URL.revokeObjectURL(url);
         if (thisRenderIsStale(seq)) return;
+        updateCanvasDimensions();
         _brushPreviewFallback(ctx, W, H, bgColor, brushColor, shape, spacing,
           scatterAmount, rotationMode, rotationOffset, smoothness, stampSize, stepDist,
           margin, amplitude, pathW, numSteps);
       };
       img.src = url;
     } catch(e) {
+      updateCanvasDimensions();
       _brushPreviewFallback(ctx, W, H, bgColor, brushColor, shape, spacing,
         scatterAmount, rotationMode, rotationOffset, smoothness, stampSize, stepDist,
         margin, amplitude, pathW, numSteps);
     }
   } else {
+    updateCanvasDimensions();
     _brushPreviewFallback(ctx, W, H, bgColor, brushColor, shape, spacing,
       scatterAmount, rotationMode, rotationOffset, smoothness, stampSize, stepDist,
       margin, amplitude, pathW, numSteps);

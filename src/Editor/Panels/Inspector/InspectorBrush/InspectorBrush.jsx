@@ -1,11 +1,13 @@
+import { useEffect, useRef } from "react";
 import ToolSettingsInput from "Editor/Panels/Toolbox/ToolSettings/ToolSettingsInput/ToolSettingsInput";
 import InspectorNumericSlider from "../InspectorRow/InspectorRowTypes/InspectorNumericSlider";
 import InspectorSelector from "../InspectorRow/InspectorRowTypes/InspectorSelector";
 import InspectorTextInput from "../InspectorRow/InspectorRowTypes/InspectorTextInput";
-import InspectorBrushList from "./InspectorBrushList";
+import InspectorBrushList from "./InspectorBrushList/InspectorBrushList";
 import InspectorBrushShapePicker from "./InspectorBrushShapePicker";
 import PopupMenu from "Editor/Util/PopupMenu/PopupMenu";
 import InspectorActionButton from "../InspectorActionButton/InspectorActionButton";
+import { drawBrushPreview } from "./InspectorBrushPreview";
 
 // Default brushes — structured like a parsed .cbrush JSON for easy migration later.
 // Each field matches the keys stored/loaded by saveBrush / applyBrush.
@@ -53,23 +55,27 @@ const _normalizeAngle = (deg) => {
 }
 
 export default function InspectorBrush ({
-  getToolSetting, getToolSettingRestrictions, setToolSetting,
-  brushPreviewRef,
+  getToolSetting, getToolSettingRestrictions, setToolSetting, brushPreviewSettings,
   isEditingBrush, editBrush, saveEditingBrush, cancelEditingBrush,
-  savedBrushes, selectedBrushIndex, selectBrush, renameSelectedBrush, deleteSelectedBrush,
-  showNewBrushMenu, toggleNewBrushMenu, closeNewBrushMenu, startNewBrush, importBrush,
+  savedBrushes, selectedBrushIndex, selectBrush, renameSelectedBrush,
+  deleteBrush, duplicateBrush, moveBrush,
+  downloadBrush, exportBrush,
+  startNewBrush, importBrush,
   showBrushModes, toggleBrushModes, closeBrushModes,
   removedShapes, customShapes, deleteSelectedShape,
-  downloadBrush,
   brushFileInputRef, handleBrushFileImport
 }) {
+  const brushPreviewRef = useRef(null);
+  useEffect(() => {
+    if (!brushPreviewRef.current) return;
+    drawBrushPreview(brushPreviewRef.current, 'inspectorBrushPreview', () => brushPreviewSettings);
+  }, [isEditingBrush, ...Object.values(brushPreviewSettings)]); // eslint-disable-line react-hooks/exhaustive-deps
+
   let brushModeIcon = 'brushmodenone';
   let brushMode = getToolSetting('brushMode');
   if (brushMode === 'inside') brushModeIcon = 'brushmodeinside';
   else if (brushMode === 'outside') brushModeIcon = 'brushmodeoutside';
   const rotationMode = getToolSetting('brushRotationMode');
-
-  const canEdit = selectedBrushIndex !== null || isEditingBrush;
 
   const availableDefaultShapes = BRUSH_SHAPES.filter(s => !removedShapes.includes(s.id));
   const svgCustomShapes = customShapes.map(cs => ({
@@ -84,6 +90,27 @@ export default function InspectorBrush ({
     const isPresetBrush = savedBrushes[selectedBrushIndex]?.isPresetBrush;
     return (
       <>
+        {/* Brush name input — only in edit mode, and never for preset brushes */}
+        {!savedBrushes[selectedBrushIndex]?.isPresetBrush && (
+          <div className="inspector-item">
+            <InspectorTextInput
+              tooltip="Name"
+              val={selectedBrushIndex !== null ? (savedBrushes[selectedBrushIndex]?.name || '') : ''}
+              onChange={renameSelectedBrush}
+              placeholder="Brush"
+              id="inspector-brush-name"
+            />
+          </div>
+        )}
+        {/* Brush stroke preview */}
+        <div style={{ margin: '6px 8px 2px', borderRadius: '3px', overflow: 'hidden', border: '1px solid #333' }}>
+          <canvas
+            ref={brushPreviewRef}
+            width={220}
+            height={100}
+            style={{ display: 'block', width: '100%' }}
+          />
+        </div>
         <div className="inspector-item">
           {/* Edit-only sliders */}
           <InspectorNumericSlider
@@ -168,6 +195,16 @@ export default function InspectorBrush ({
               </div>
             </div>
         </div>
+        {/* Download Brush button */}
+        <div className="inspector-item">
+          <InspectorActionButton action={{
+            id: 'brush-download',
+            icon: 'brush-black',
+            tooltip: 'Download Brush',
+            color: 'inspector',
+            action: downloadBrush,
+          }} />
+        </div>
       </>
     );
   }
@@ -175,20 +212,6 @@ export default function InspectorBrush ({
   function renderBrushBrowsing() {
     return (
       <>
-        {/* Saved brush list */}
-        {/* Brush list — hidden while editing */}
-        <InspectorBrushList
-          showNewBrushMenu={showNewBrushMenu}
-          toggleNewBrushMenu={toggleNewBrushMenu}
-          closeNewBrushMenu={closeNewBrushMenu}
-          savedBrushes={savedBrushes}
-          allShapes={allShapes}
-          selectedBrushIndex={selectedBrushIndex}
-          selectBrush={selectBrush}
-          deleteSelectedBrush={deleteSelectedBrush}
-          startNewBrush={startNewBrush}
-          importBrush={importBrush}
-        />
         {/* Sliders always visible */}
         <div className="inspector-item">
           <InspectorNumericSlider
@@ -211,7 +234,7 @@ export default function InspectorBrush ({
           />
         </div>
         {/* Toggles — browse mode only (edit mode has nothing to show here) */}
-        <div className='settings-input-container' style={{ marginTop: '8px' }}>
+        <div className='settings-input-container' style={{ marginTop: '8px', marginBottom: '8px' }}>
           <ToolSettingsInput
             name='Enable Pressure'
             icon='brushpressure'
@@ -267,56 +290,48 @@ export default function InspectorBrush ({
             </PopupMenu>
           </div>
         </div>
+        {/* Brush list — hidden while editing */}
+        <InspectorBrushList
+          savedBrushes={savedBrushes}
+          allShapes={allShapes}
+          selectedBrushIndex={selectedBrushIndex}
+          selectBrush={selectBrush}
+          editBrush={editBrush}
+          deleteBrush={deleteBrush}
+          duplicateBrush={duplicateBrush}
+          moveBrush={moveBrush}
+          exportBrush={exportBrush}
+          startNewBrush={startNewBrush}
+          importBrush={importBrush}
+        />
+        {/* Create + Import Brush — same layout as Cancel + Save buttons */}
+        <div className="inspector-item">
+            <div style={{ display: 'flex', flexDirection: 'row', gap: '6px', width: '100%' }}>
+              <div style={{ flex: 1 }}>
+                <InspectorActionButton action={{
+                  icon: 'add-dark',
+                  tooltip: 'Create',
+                  color: 'green',
+                  action: startNewBrush,
+                }} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <InspectorActionButton action={{
+                  icon: 'upload-dark',
+                  tooltip: 'Import',
+                  color: 'inspector',
+                  action: importBrush,
+                }} />
+              </div>
+            </div>
+        </div>
       </>
     );
   }
 
   return (
     <div>
-      {/* Brush name input — only in edit mode, and never for preset brushes */}
-      {isEditingBrush && !savedBrushes[selectedBrushIndex]?.isPresetBrush && (
-        <div className="inspector-item">
-          <InspectorTextInput
-            tooltip="Name"
-            val={selectedBrushIndex !== null ? (savedBrushes[selectedBrushIndex]?.name || '') : ''}
-            onChange={renameSelectedBrush}
-            placeholder="Brush"
-            id="inspector-brush-name"
-          />
-        </div>
-      )}
-      {/* Brush stroke preview */}
-      <div style={{ margin: '6px 8px 2px', borderRadius: '3px', overflow: 'hidden', border: '1px solid #333' }}>
-        <canvas
-          ref={brushPreviewRef}
-          width={220}
-          height={100}
-          style={{ display: 'block', width: '100%' }}
-        />
-      </div>
       {isEditingBrush ? renderBrushEditing() : renderBrushBrowsing()}
-      {/* Edit Brush button */}
-      {canEdit && !isEditingBrush && (
-        <div className="inspector-item">
-          <InspectorActionButton action={{
-            id: 'brush-edit-save',
-            icon: 'pencil-black',
-            tooltip: 'Edit Brush',
-            color: 'inspector',
-            action: editBrush,
-          }} />
-        </div>
-      )}
-      {/* Download Brush button */}
-      <div className="inspector-item">
-        <InspectorActionButton action={{
-          id: 'brush-download',
-          icon: 'brush-black',
-          tooltip: 'Download Brush',
-          color: 'inspector',
-          action: downloadBrush,
-        }} />
-      </div>
       {/* Hidden file input for importing .cbrush files */}
       <input
         type="file"
