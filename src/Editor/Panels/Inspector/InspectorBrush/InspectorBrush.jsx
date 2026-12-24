@@ -316,6 +316,7 @@ export default function InspectorBrush ({
                   tooltip: 'Import',
                   color: 'inspector',
                   action: importBrush,
+                  useClickEvent: true,
                 }} />
               </div>
             </div>
