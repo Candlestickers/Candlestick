@@ -1503,15 +1503,6 @@ class Inspector extends Component {
               customShapes={this.state.customShapes}
               deleteSelectedShape={this.deleteSelectedShape}
 
-              downloadBrush={() => {
-                const brush = this.state.selectedBrushIndex !== null
-                  ? this.state.savedBrushes[this.state.selectedBrushIndex]
-                  : {
-                      name: 'brush',
-                      ...this.getBrushPropertySettings()
-                    };
-                this.exportBrush(brush);
-              }}
               exportBrush={this.exportBrush}
               brushFileInputRef={this.brushFileInputRef}
               handleBrushFileImport={this.handleBrushFileImport}

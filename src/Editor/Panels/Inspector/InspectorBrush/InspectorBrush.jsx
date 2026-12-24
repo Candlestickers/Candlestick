@@ -52,8 +52,7 @@ export default function InspectorBrush ({
   getToolSetting, getToolSettingRestrictions, setToolSetting, brushPreviewSettings,
   isEditingBrush, editBrush, saveEditingBrush, cancelEditingBrush,
   savedBrushes, selectedBrushIndex, selectBrush, renameSelectedBrush,
-  deleteBrush, duplicateBrush, moveBrush,
-  downloadBrush, exportBrush,
+  deleteBrush, duplicateBrush, moveBrush, exportBrush,
   startNewBrush, importBrush,
   showBrushModes, toggleBrushModes, closeBrushModes,
   removedShapes, customShapes, deleteSelectedShape,
@@ -193,16 +192,6 @@ export default function InspectorBrush ({
                 }} />
               </div>
             </div>
-        </div>
-        {/* Download Brush button */}
-        <div className="inspector-item">
-          <InspectorActionButton action={{
-            id: 'brush-download',
-            icon: 'brush-black',
-            tooltip: 'Download Brush',
-            color: 'inspector',
-            action: downloadBrush,
-          }} />
         </div>
       </>
     );
