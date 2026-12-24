@@ -596,6 +596,9 @@ Wick.Tools.Brush = class extends Wick.Tool {
         if(mode === 'none') {
             return path;
         }
+        if(mode === 'merge') {
+            return this._applyMergeBrushMode(path, layer);
+        }
 
         var booleanOpName = {
             'inside': 'intersect',
@@ -630,6 +633,51 @@ Wick.Tools.Brush = class extends Wick.Tool {
         result = result[booleanOpName](mask);
         result.remove();
         return result;
+    }
+
+    _applyMergeBrushMode (path, layer) {
+        function colorsAreEqual(color1, color2) {
+            // Compare CSS strings to avoid floating point differences
+            if (color1 === null || color2 === null) return color1 === color2;
+            else return color1.toCSS() === color2.toCSS();
+        }
+        let mergedPath = path.clone({ insert: false });
+        let strokeColor = undefined;
+
+        // Merge paths from the top down until a different style is encountered
+        for (let i = layer.children.length - 1; i >= 0; i--) {
+            const otherPath = layer.children[i];
+            if (
+                ((otherPath.className !== "Path") && (otherPath.className !== "CompoundPath")) ||
+                !colorsAreEqual(mergedPath.fillColor, otherPath.fillColor) ||
+                !mergedPath.intersects(otherPath)
+            ) {
+                break;
+            }
+            else if (strokeColor === undefined) {
+                // Brush strokes don't have stroke colors, so use the style of the first path it encounters
+                strokeColor = otherPath.strokeColor;
+                mergedPath.strokeColor = strokeColor;
+                mergedPath.strokeWidth = otherPath.strokeWidth;
+            }
+            else if (
+                !colorsAreEqual(strokeColor, otherPath.strokeColor) ||
+                mergedPath.strokeWidth !== otherPath.strokeWidth
+            ) {
+                // Object has different stroke style
+                break;
+            }
+            mergedPath = mergedPath.unite(otherPath);
+            mergedPath.remove();
+
+            // Since we're merging the two paths, remove otherPath
+            if (otherPath.data.wickUUID) {
+                const otherWickPath = this.project.getObjectByUUID(otherPath.data.wickUUID);
+                if (otherWickPath) otherWickPath.remove();
+            }
+            otherPath.remove();
+        }
+        return mergedPath;
     }
 
     /**

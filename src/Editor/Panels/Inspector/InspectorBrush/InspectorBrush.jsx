@@ -75,6 +75,7 @@ export default function InspectorBrush ({
   let brushMode = getToolSetting('brushMode');
   if (brushMode === 'inside') brushModeIcon = 'brushmodeinside';
   else if (brushMode === 'outside') brushModeIcon = 'brushmodeoutside';
+  else if (brushMode === 'merge') brushModeIcon = 'brushmodemerge';
   const rotationMode = getToolSetting('brushRotationMode');
 
   const availableDefaultShapes = BRUSH_SHAPES.filter(s => !removedShapes.includes(s.id));
@@ -284,6 +285,13 @@ export default function InspectorBrush ({
                     type='checkbox'
                     value={brushMode === 'outside'}
                     onChange={() => { setToolSetting('brushMode', 'outside'); closeBrushModes(); }}
+                  />
+                  <ToolSettingsInput
+                    name='Merge'
+                    icon='brushmodemerge'
+                    type='checkbox'
+                    value={brushMode === 'merge'}
+                    onChange={() => { setToolSetting('brushMode', 'merge'); closeBrushModes(); }}
                   />
                 </div>
               </div>
