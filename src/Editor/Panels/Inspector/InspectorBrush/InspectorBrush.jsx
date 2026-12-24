@@ -37,12 +37,6 @@ export const BRUSH_SHAPES = [
     svg: <path d="M14,2 Q26,14 14,26 Q2,14 14,2 Z"/> },
 ];
 
-export const ROTATION_MODE_OPTIONS = [
-  { label: 'Fixed',  value: 'fixed' },
-  { label: 'Path',   value: 'path' },
-  { label: 'Random', value: 'random' },
-];
-
 // Wraps a degree value into [-180, 180] instead of clamping, so e.g. 200 becomes
 // -160 (the same angle) rather than getting truncated to the 180 boundary.
 const _normalizeAngle = (deg) => {
@@ -152,7 +146,11 @@ export default function InspectorBrush ({
             type="select"
             isSearchable={true}
             value={rotationMode}
-            options={ROTATION_MODE_OPTIONS}
+            options={[
+              { label: 'Fixed',  value: 'fixed' },
+              { label: 'Path',   value: 'path' },
+              { label: 'Random', value: 'random' },
+            ]}
             onChange={(val) => setToolSetting('brushRotationMode', val.value)} />
           {rotationMode !== 'random' && (
             <InspectorNumericSlider
