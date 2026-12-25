@@ -642,7 +642,6 @@ Wick.Tools.Brush = class extends Wick.Tool {
             else return color1.toCSS() === color2.toCSS();
         }
         let mergedPath = path.clone({ insert: false });
-        let strokeColor = undefined;
 
         // Merge paths from the top down until a different style is encountered
         for (let i = layer.children.length - 1; i >= 0; i--) {
@@ -650,21 +649,11 @@ Wick.Tools.Brush = class extends Wick.Tool {
             if (
                 ((otherPath.className !== "Path") && (otherPath.className !== "CompoundPath")) ||
                 !colorsAreEqual(mergedPath.fillColor, otherPath.fillColor) ||
+                !colorsAreEqual(mergedPath.strokeColor, otherPath.strokeColor) ||
+                mergedPath.strokeWidth !== otherPath.strokeWidth ||
                 !mergedPath.intersects(otherPath)
             ) {
-                break;
-            }
-            else if (strokeColor === undefined) {
-                // Brush strokes don't have stroke colors, so use the style of the first path it encounters
-                strokeColor = otherPath.strokeColor;
-                mergedPath.strokeColor = strokeColor;
-                mergedPath.strokeWidth = otherPath.strokeWidth;
-            }
-            else if (
-                !colorsAreEqual(strokeColor, otherPath.strokeColor) ||
-                mergedPath.strokeWidth !== otherPath.strokeWidth
-            ) {
-                // Object has different stroke style
+                // Object has different fill or stroke style or doesn't intersect
                 break;
             }
             mergedPath = mergedPath.unite(otherPath);
