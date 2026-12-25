@@ -37,7 +37,8 @@ class InspectorActionButton extends Component {
           icon={action.icon}
           id={"inspector-button-" + btnID}
           action={action.action}
-          text={action.tooltip}/>
+          text={action.tooltip} 
+          useClickEvent={action.useClickEvent} />
       </div>
 
     )

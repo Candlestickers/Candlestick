@@ -58,6 +58,7 @@ import iconRelativeBrushSize from 'resources/tool-icons/relativebrush.png';
 import iconBrushModeNone from 'resources/tool-icons/brush-mode-none.png';
 import iconBrushModeInside from 'resources/tool-icons/brush-mode-inside.png';
 import iconBrushModeOutside from 'resources/tool-icons/brush-mode-outside.png';
+import iconBrushModeMerge from 'resources/tool-icons/brush-mode-merge.png';
 import iconBrushScatter from 'resources/tool-icons/brushscatter.svg';
 import iconBrushRandomRotation from 'resources/tool-icons/brushrandomrotation.svg';
 
@@ -337,6 +338,7 @@ const icons = {
   "brushmodenone": iconBrushModeNone,
   "brushmodeinside": iconBrushModeInside,
   "brushmodeoutside": iconBrushModeOutside,
+  "brushmodemerge": iconBrushModeMerge,
   "outliner": iconOutliner,
   "play": iconPlay,
   "pause": iconPause,
