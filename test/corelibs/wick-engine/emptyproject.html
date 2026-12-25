@@ -14,7 +14,7 @@
         <!-- The Wick Engine build is injected here during the engine build step (see gulpfile.js) -->
         <script>
             /*Wick Engine https://github.com/Wicklets/wick-engine*/
-var WICK_ENGINE_BUILD_VERSION = "2026.11.12.9.5.4";
+var WICK_ENGINE_BUILD_VERSION = "2026.12.25.13.52.4";
 /*!
  * Paper.js v0.12.4 - The Swiss Army Knife of Vector Graphics Scripting.
  * http://paperjs.org/
@@ -18864,6 +18864,15 @@ Croquis.Brush = function () {
             transformedImage = image = null;
             imageRatio = 1;
             drawFunction = drawCircle;
+        }
+        else if (typeof value === 'function') {
+            transformedImage = image = null;
+            imageRatio = 1;
+            drawFunction = function (width) {
+                context.fillStyle = color;
+                context.globalAlpha = flow;
+                value(context, width);
+            };
         }
         else if (value != image) {
             image = value;
@@ -49110,6 +49119,8 @@ Wick.Base = class {
       }
       var asset = Wick.Base.fromData(assetData, project);
       project.addAsset(asset);
+      // Load a SoundAsset so that the waveform generates
+      if (asset instanceof Wick.SoundAsset) asset.load(() => {});
     });
     var object = Wick.Base.fromData(exportData.object, project);
 
@@ -53759,10 +53770,11 @@ Wick.Path = class extends Wick.Base {
   }
   _deserialize(data) {
     super._deserialize(data);
-    this.json = data.json;
     this._fontStyle = data.fontStyle || 'normal';
     this._fontWeight = data.fontWeight || 400;
     this._isPlaceholder = data.isPlaceholder;
+    // Update JSON after font style/weight because setting this.json triggers a render
+    this.json = data.json;
   }
 
   /**
@@ -56079,6 +56091,7 @@ Wick.Frame = class extends Wick.Tickable {
    * @type {Wick.SoundAsset}
    */
   get sound() {
+    if (!this.project) return null;
     var uuid = this._soundAssetUUID;
     return uuid ? this.project.getAssetByUUID(uuid) : null;
   }
@@ -58387,6 +58400,7 @@ Wick.Tool = class {
 
     // Attach mouse down + double click event
     this.paperTool.onMouseDown = e => {
+      if (!this.isMainMouseButton(e)) return;
       if (this.doubleClickEnabled && this._lastMousedownTimestamp !== null && e.timeStamp - this._lastMousedownTimestamp < Wick.Tool.DOUBLE_CLICK_TIME && e.point.subtract(this._lastMousedownPoint).length < Wick.Tool.DOUBLE_CLICK_MAX_DISTANCE) {
         this.onDoubleClick(e);
       } else {
@@ -58406,15 +58420,29 @@ Wick.Tool = class {
 
     // Attach mouse move event
     this.paperTool.onMouseDrag = e => {
+      if (!this.isMainMouseButton(e)) return;
       this.onMouseDrag(e);
     };
 
     // Attach mouse up event
     this.paperTool.onMouseUp = e => {
+      if (!this.isMainMouseButton(e)) return;
       this.onMouseUp(e);
     };
     this._eventCallbacks = {};
     this._lastMousedownTimestamp = null;
+  }
+
+  /**
+   * Returns true for left clicks and touches.
+   * For panning, middle clicks are also a main button.
+   */
+  isMainMouseButton(e) {
+    if (e.event && typeof e.event.button === 'number') {
+      return e.event.button === 0 // left click for all tools
+      || this.project.activeTool.name === 'pan' && e.event.button === 1; // middle click is allowed for pan
+    }
+    return true; // fallback to true
   }
 
   /**
@@ -58618,6 +58646,9 @@ Wick.Tool = class {
 };
 Wick.Tools = {};
 Wick.Tools.BrushUtils = {
+  getSmoothnessFromResolution(t) {
+    return 0.05 + (Math.pow(t, 5) + 0.1 * t * (1 - t)) * 0.95;
+  },
   drawBrushShape(ctx, size, shape, style, args) {
     function applyStyles(path, pathScale = 1) {
       if (path) style(() => ctx.fill(path), () => ctx.stroke(path), pathScale);else style(() => ctx.fill(), () => ctx.stroke(), 1);
@@ -58742,7 +58773,7 @@ Wick.Tools.BrushUtils = {
       case 'sparkle':
         {
           var outerR2 = r,
-            innerR2 = r * 0.12;
+            innerR2 = r * 0.25;
           ctx.beginPath();
           for (var i2 = 0; i2 < 8; i2++) {
             var a2 = i2 * Math.PI / 4 - Math.PI / 2;
@@ -58858,7 +58889,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
     this.name = 'brush';
     this.BRUSH_STABILIZER_LEVEL = 3;
     this.POTRACE_RESOLUTION = 1.0; // kept for reference; runtime value comes from getSetting('brushPotraceDetail')
-
+    this.BRUSH_SCATTER_FACTOR = 1.4;
     this.MIN_PRESSURE = 0.14;
     this.TARGET_BRUSH_SIZE = 50;
     this.MAX_RESOLUTION_FACTOR = 2;
@@ -58977,8 +59008,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
     this._currentDrawingFrame = this.project.activeFrame;
     clearTimeout(this._croquisStartTimeout);
     this._isInProgress = true;
-    var t = this.getSetting('brushResolution');
-    var smoothnessFactor = 0.05 + (Math.pow(t, 5) + 0.1 * t * (1 - t)) * 0.95;
+    var smoothnessFactor = Wick.Tools.BrushUtils.getSmoothnessFromResolution(this.getSetting('brushResolution'));
     this.resolutionFactor = this.TARGET_BRUSH_SIZE / this._getRealBrushSize() * smoothnessFactor;
     this.resolutionFactor = Math.min(Math.max(this.resolutionFactor, smoothnessFactor), this.MAX_RESOLUTION_FACTOR);
     this.canvasScaleFactor = this.resolutionFactor > 1 ? this.resolutionFactor : 1;
@@ -58990,14 +59020,14 @@ Wick.Tools.Brush = class extends Wick.Tool {
     this.croquisBrush.setColor(this.getSetting('fillColor').hex);
     this.croquisBrush.setSpacing(this.getSetting('brushSpacing'));
     var brushShape = this.getSetting('brushShape');
-    this.croquisBrush.setImage(this._buildBrushTipCanvas(brushShape));
+    this.croquisBrush.setImage(this._brushTipCroquisDrawFunction(brushShape));
     var rotationMode = this.getSetting('brushRotationMode');
     this.croquisBrush.setRotateToDirection(rotationMode === 'path');
     this.croquisBrush.setRandomAngle(rotationMode === 'random');
     this.croquisBrush.setAngle(rotationMode === 'random' ? 0 : this.getSetting('brushRotationOffset'));
-    var scatterAmount = this.getSetting('brushScatterAmount') * 2.8;
-    this.croquisBrush.setNormalSpread(scatterAmount);
-    this.croquisBrush.setTangentSpread(scatterAmount);
+    var scatterAmount = this.getSetting('brushScatterAmount') * this.BRUSH_SCATTER_FACTOR;
+    this.croquisBrush.setNormalSpread(scatterAmount * 2);
+    this.croquisBrush.setTangentSpread(scatterAmount * 2);
     this.croquis.setToolStabilizeLevel(this.BRUSH_STABILIZER_LEVEL);
     this.croquis.setToolStabilizeWeight(this.getSetting('brushStabilizerWeight') / 100.0 + 0.3);
     this.croquis.setToolStabilizeInterval(1);
@@ -59149,17 +59179,21 @@ Wick.Tools.Brush = class extends Wick.Tool {
   }
 
   /* Generate a cursor that matches the active brush shape. */
-  _regenCursor() {
+  _regenCursor(delta) {
     var size = this._getRealBrushSize();
     var color = this.getSetting('fillColor').hex;
     var transparent = this.getSetting('pressureEnabled');
     var shape = this.getSetting('brushShape') || 'circle';
-    this.cachedCursor = this._createShapedCursor(color, size, transparent, shape);
+    const rotationMode = this.getSetting('brushRotationMode');
+    var rotation = rotationMode === 'random' ? 0 : this.getSetting('brushRotationOffset');
+    this.cachedCursor = this._createShapedCursor(color, size, transparent, shape, rotation);
     this.setCursor(this.cachedCursor);
   }
-  _createShapedCursor(color, size, transparent, shape) {
+  _createShapedCursor(color, size, transparent, shape, rotation) {
     // Use same coordinate system as _buildBrushTipCanvas
     var canvasSize = Math.max(Math.round(size) + 4, 10);
+    var shapeSize = canvasSize;
+    canvasSize *= Math.SQRT2 * Math.sin(((rotation % 90 + 90) % 90 + 45) * Math.PI / 180);
     var canvas = document.createElement('canvas');
     canvas.width = canvasSize;
     canvas.height = canvasSize;
@@ -59168,7 +59202,8 @@ Wick.Tools.Brush = class extends Wick.Tool {
     var strokeColor = invert(color);
     ctx.save();
     ctx.translate(canvasSize / 2, canvasSize / 2);
-    Wick.Tools.BrushUtils.drawBrushShape(ctx, canvasSize - 4, shape, (fill, stroke, pathScale) => {
+    ctx.rotate(rotation * Math.PI / 180);
+    Wick.Tools.BrushUtils.drawBrushShape(ctx, shapeSize - 4, shape, (fill, stroke, pathScale) => {
       if (transparent) {
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1.5 / pathScale;
@@ -59186,6 +59221,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
     }, {
       fallback: 'circle'
     });
+    ctx.restore();
     var hotspot = Math.round(canvasSize / 2);
     return 'url(' + canvas.toDataURL() + ') ' + hotspot + ' ' + hotspot + ', default';
   }
@@ -59261,7 +59297,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
     // the raw mouse path, so we expand by that extra amount too.
     var expand = this._getRealBrushSize();
     var scatterAmount = this.getSetting('brushScatterAmount');
-    expand += scatterAmount * 1.4 * this._getRealBrushSize() * this.canvasScaleFactor;
+    expand += scatterAmount * this.BRUSH_SCATTER_FACTOR * this._getRealBrushSize() * this.canvasScaleFactor;
     this.strokeBounds = this.strokeBounds.expand(expand);
   }
 
@@ -59355,6 +59391,9 @@ Wick.Tools.Brush = class extends Wick.Tool {
     if (mode === 'none') {
       return path;
     }
+    if (mode === 'merge') {
+      return this._applyMergeBrushMode(path, layer);
+    }
     var booleanOpName = {
       'inside': 'intersect',
       'outside': 'subtract'
@@ -59386,24 +59425,58 @@ Wick.Tools.Brush = class extends Wick.Tool {
     result.remove();
     return result;
   }
+  _applyMergeBrushMode(path, layer) {
+    function colorsAreEqual(color1, color2) {
+      // Compare CSS strings to avoid floating point differences
+      if (color1 === null || color2 === null) return color1 === color2;else return color1.toCSS() === color2.toCSS();
+    }
+    let mergedPath = path.clone({
+      insert: false
+    });
+    let strokeColor = undefined;
+
+    // Merge paths from the top down until a different style is encountered
+    for (let i = layer.children.length - 1; i >= 0; i--) {
+      const otherPath = layer.children[i];
+      if (otherPath.className !== "Path" && otherPath.className !== "CompoundPath" || !colorsAreEqual(mergedPath.fillColor, otherPath.fillColor) || !mergedPath.intersects(otherPath)) {
+        break;
+      } else if (strokeColor === undefined) {
+        // Brush strokes don't have stroke colors, so use the style of the first path it encounters
+        strokeColor = otherPath.strokeColor;
+        mergedPath.strokeColor = strokeColor;
+        mergedPath.strokeWidth = otherPath.strokeWidth;
+      } else if (!colorsAreEqual(strokeColor, otherPath.strokeColor) || mergedPath.strokeWidth !== otherPath.strokeWidth) {
+        // Object has different stroke style
+        break;
+      }
+      mergedPath = mergedPath.unite(otherPath);
+      mergedPath.remove();
+
+      // Since we're merging the two paths, remove otherPath
+      if (otherPath.data.wickUUID) {
+        const otherWickPath = this.project.getObjectByUUID(otherPath.data.wickUUID);
+        if (otherWickPath) otherWickPath.remove();
+      }
+      otherPath.remove();
+    }
+    return mergedPath;
+  }
 
   /**
-   * Build a canvas stamp for a given brush shape name.
-   * Returns null for 'circle' so Croquis uses its built-in drawCircle.
+   * Returns a function that Croquis uses to draw the brush tip.
    */
-  _buildBrushTipCanvas(shape) {
-    var canvasSize = 64;
-    var canvas = document.createElement('canvas');
-    canvas.width = canvas.height = canvasSize;
-    var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.save();
-    ctx.translate(canvasSize / 2, canvasSize / 2);
-    var shapeWasDrawn = Wick.Tools.BrushUtils.drawBrushShape(ctx, canvasSize, shape, fill => {
-      fill();
-    });
-    ctx.restore();
-    return shapeWasDrawn ? canvas : null;
+  _brushTipCroquisDrawFunction(shape) {
+    return (ctx, width) => {
+      // Croquis coordinates are [0, width], drawBrushShapes is [-width/2, width/2]
+      ctx.save();
+      ctx.translate(width / 2, width / 2);
+      Wick.Tools.BrushUtils.drawBrushShape(ctx, width, shape, fill => {
+        fill();
+      }, {
+        fallback: 'circle'
+      });
+      ctx.restore();
+    };
   }
 };
 /*
@@ -60155,6 +60228,13 @@ Wick.Tools.Eyedropper = class extends Wick.Tool {
     this._createColorPreview(e.point);
   }
   onMouseDown(e) {
+    this.onMouseMove(e);
+  }
+  onMouseDrag(e) {
+    this.onMouseMove(e);
+  }
+  onMouseUp(e) {
+    this.onMouseMove(e);
     this._destroyColorPreview();
     this.fireEvent({
       eventName: 'eyedropperPickedColor',
@@ -60162,10 +60242,6 @@ Wick.Tools.Eyedropper = class extends Wick.Tool {
         color: this.hoverColor
       }
     });
-  }
-  onMouseDrag(e) {}
-  onMouseUp(e) {
-    this._createColorPreview(e.point);
   }
   _createColorPreview(point) {
     this._destroyColorPreview();
@@ -66425,14 +66501,17 @@ Wick.GUIElement.Frame = class extends Wick.GUIElement {
       var framerate = this.model.project.framerate;
       var sound = this.model.sound;
       var waveform = sound.waveform;
-      var soundLengthMS = sound.duration * 1000;
-      var frameLengthMS = 1 / framerate * this.model.length * 1000;
-      var frameLengthPx = this.model.length * this.gridCellWidth;
-      var startPx = this.model.soundStart / soundLengthMS * 1200;
-      var cropPx = frameLengthMS / soundLengthMS * 1200; // base waveform image size: 1200px
+      // Waveform may not have loaded yet
+      if (waveform) {
+        var soundLengthMS = sound.duration * 1000;
+        var frameLengthMS = 1 / framerate * this.model.length * 1000;
+        var frameLengthPx = this.model.length * this.gridCellWidth;
+        var startPx = this.model.soundStart / soundLengthMS * 1200;
+        var cropPx = frameLengthMS / soundLengthMS * 1200; // base waveform image size: 1200px
 
-      var volumeCropAmt = waveform.height / 2 * (1 - 1 / this.model.soundVolume);
-      ctx.drawImage(waveform, startPx, volumeCropAmt, cropPx, waveform.height - volumeCropAmt * 2, 0, 0, frameLengthPx, this.gridCellHeight);
+        var volumeCropAmt = waveform.height / 2 * (1 - 1 / this.model.soundVolume);
+        ctx.drawImage(waveform, startPx, volumeCropAmt, cropPx, waveform.height - volumeCropAmt * 2, 0, 0, frameLengthPx, this.gridCellHeight);
+      }
     } else if (this.model.tweens.length > 0) {
       // Tweens
 
@@ -66661,6 +66740,9 @@ Wick.GUIElement.FrameGhost = class extends Wick.GUIElement.Ghost {
     super(model);
     this._mainFrame = model;
     this._frames = model.project.selection.getSelectedObjects('Frame');
+    this._rejectIfOut = false;
+    this._addLayersBelow = true;
+    this._addLayersAbove = true;
   }
   draw() {
     super.draw();
@@ -66690,7 +66772,11 @@ Wick.GUIElement.FrameGhost = class extends Wick.GUIElement.Ghost {
       // (this makes it easy to tell where frames will land)
       ctx.save();
       ctx.translate(this.moveCols * this.gridCellWidth, this.moveRows * this.gridCellHeight);
-      if (frame.parentLayer.index + this.moveRows > frame.parentTimeline.layers.length - 1) {
+      let destinationLayer = frame.parentLayer.index + this.moveRows;
+      // if rejecting out-of-bounds moves, start of frame cannot go out of bounds
+      // if not, warn when the entire frame moves out of bounds
+      let frameCol = (this._rejectIfOut ? frame.start : frame.end) + this.moveCols;
+      if (destinationLayer > frame.parentTimeline.layers.length - 1 && !this._addLayersBelow || destinationLayer < 0 && !this._addLayersAbove || frameCol < 1) {
         ctx.fillStyle = Wick.GUIElement.FRAME_GHOST_NOT_ALLOWED_COLOR;
         ctx.strokeStyle = '#ff0000';
       } else {
@@ -66709,26 +66795,71 @@ Wick.GUIElement.FrameGhost = class extends Wick.GUIElement.Ghost {
   }
   finish() {
     var timeline = this.model.parentTimeline;
-    timeline.playheadPosition += this.moveCols;
+    var selection = this.model.project.selection; // this.model might be removed from project if moved to a nonexistent layer, so save the selection now
     timeline.deferFrameGapResolve();
 
-    // Remove all frames, then re-add them in their new places
-    this._frames.forEach(frame => {
-      frame._originalLayerIndex = frame.parentLayer.index;
-      frame.remove();
-    });
-    this._frames.forEach(frame => {
-      frame.start += this.moveCols;
-      frame.end += this.moveCols;
-    });
-    this._frames.forEach(frame => {
-      var layer = timeline.layers[frame._originalLayerIndex + this.moveRows];
-      delete frame._originalLayerIndex;
-      if (layer) {
-        layer.addFrame(frame);
+    // if any frame goes out-of-bounds, movement may be rejected
+    let reject = false;
+    if (this._rejectIfOut) {
+      this._frames.forEach(frame => {
+        let destinationLayer = frame.parentLayer.index + this.moveRows;
+        // reject if frame goes out of bounds (except if adding layers below is allowed and the frame goes below)
+        if (destinationLayer >= timeline.layers.length && !this._addLayersBelow || destinationLayer < 0 && !this._addLayersAbove || frame.start + this.moveCols < 1) reject = true;
+      });
+    }
+    if (!reject) {
+      // Remove all frames
+      this._frames.forEach(frame => {
+        frame._originalLayerIndex = frame.parentLayer.index;
+        frame.remove();
+        frame.start += this.moveCols;
+        frame.end += this.moveCols;
+      });
+
+      // Add frames to new destinations
+      let relocated = false;
+      let addedLayersAbove = 0; // need to track because adding layers on top changes the index of all layers
+      this._frames.forEach(frame => {
+        // frame is fully to the left of the timeline: ignore
+        if (frame.end <= 0) {
+          selection.deselect(frame);
+        } else {
+          // add layers if necessary/allowed
+          if (this._addLayersBelow) {
+            while (timeline.layers.length < frame._originalLayerIndex + this.moveRows + 1) {
+              timeline.addLayer(new Wick.Layer());
+            }
+          }
+          if (this._addLayersAbove) {
+            while (frame._originalLayerIndex + this.moveRows + addedLayersAbove < 0) {
+              timeline.addLayer(new Wick.Layer());
+              timeline.moveLayer(timeline.layers[timeline.layers.length - 1], 0);
+              addedLayersAbove++;
+            }
+          }
+          var layer = timeline.layers[frame._originalLayerIndex + this.moveRows + addedLayersAbove];
+          delete frame._originalLayerIndex;
+
+          // add frame if layer is there
+          if (layer) {
+            layer.addFrame(frame);
+            relocated = true;
+          } else {
+            selection.deselect(frame);
+          }
+        }
+      });
+
+      // only move active layer and playhead if at least one frame actually moved (and wasn't deleted out of bounds)
+      if (relocated) {
+        timeline.activeLayerIndex += this.moveRows + addedLayersAbove;
+        timeline.playheadPosition += this.moveCols;
+
+        // scroll timeline down so the original layers are visible if layers were added above
+        this.project.scrollY += addedLayersAbove * this.gridCellHeight;
       }
-    });
-    timeline.resolveFrameGaps(this._frames);
+      timeline.resolveFrameGaps(this._frames);
+    }
   }
 };
 /*
