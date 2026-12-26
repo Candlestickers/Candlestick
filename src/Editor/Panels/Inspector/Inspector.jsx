@@ -1033,13 +1033,11 @@ class Inspector extends Component {
   getBrushPropertySettings = () => {
     return {
       shape: this.props.getToolSetting('brushShape'),
-      brushSize: this.props.getToolSetting('brushSize'),
       brushResolution: this.props.getToolSetting('brushResolution'),
       brushSpacing: this.props.getToolSetting('brushSpacing'),
       brushScatterAmount: this.props.getToolSetting('brushScatterAmount'),
       brushRotationMode: this.props.getToolSetting('brushRotationMode'),
       brushRotationOffset: this.props.getToolSetting('brushRotationOffset'),
-      brushStabilizerWeight: this.props.getToolSetting('brushStabilizerWeight'),
     };
   }
 
@@ -1109,14 +1107,11 @@ class Inspector extends Component {
         const newBrush = {
           name: brush.name || fileName.replace(/\.cbrush$/i, '') || 'Imported Brush',
           shape: resolvedShape || DEFAULT_BRUSH_PROPS.shape,
-          brushSize: brush.brushSize ?? DEFAULT_BRUSH_PROPS.brushSize,
           brushResolution: brush.brushResolution ?? DEFAULT_BRUSH_PROPS.brushResolution,
           brushSpacing: brush.brushSpacing ?? DEFAULT_BRUSH_PROPS.brushSpacing,
           brushScatterAmount: brush.brushScatterAmount ?? DEFAULT_BRUSH_PROPS.brushScatterAmount,
           brushRotationMode: brush.brushRotationMode ?? DEFAULT_BRUSH_PROPS.brushRotationMode,
           brushRotationOffset: brush.brushRotationOffset ?? DEFAULT_BRUSH_PROPS.brushRotationOffset,
-          brushStabilizerWeight: brush.brushStabilizerWeight ?? DEFAULT_BRUSH_PROPS.brushStabilizerWeight,
-          fillColorRgba: brush.fillColorRgba || DEFAULT_BRUSH_PROPS.fillColorRgba,
           reactID: this._brushIDCounter++
         };
         const updated = [...this.state.savedBrushes, newBrush];
@@ -1272,7 +1267,6 @@ class Inspector extends Component {
     this.props.setToolSetting('brushScatterAmount', brush.brushScatterAmount);
     this.props.setToolSetting('brushRotationMode', brush.brushRotationMode);
     this.props.setToolSetting('brushRotationOffset', brush.brushRotationOffset);
-    this.props.setToolSetting('brushStabilizerWeight', brush.brushStabilizerWeight);
   }
 
   // Snapshot the live brush settings right before entering edit mode, so

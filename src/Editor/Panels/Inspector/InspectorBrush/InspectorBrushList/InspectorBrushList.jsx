@@ -1,7 +1,7 @@
 import InspectorBrushItem from "./InspectorBrushItem";
 
 export default function InspectorBrushList ({
-  savedBrushes, allShapes,
+  savedBrushes, color, allShapes,
   selectedBrushIndex, selectBrush, editBrush, deleteBrush, moveBrush, duplicateBrush, exportBrush
 }) {
   const shapeMap = {};
@@ -19,6 +19,7 @@ export default function InspectorBrushList ({
             name={name}
             index={i}
             brush={brush}
+            color={color}
             canDelete={canDelete}
             canDrag={canDrag}
             selected={active}

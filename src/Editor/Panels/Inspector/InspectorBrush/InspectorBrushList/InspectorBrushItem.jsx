@@ -12,7 +12,7 @@ const MAX_PREVIEW_HEIGHT = 55;
 const BRUSH_ITEM_TYPE = 'inspector-brush-item';
 
 export default function InspectorBrushItem ({
-  name, index, brush, canDelete, canDrag, selected, onSelect,
+  name, index, brush, color, canDelete, canDrag, selected, onSelect,
   onEdit, onDuplicate, onDelete, onDownload, onMove
 }) {
   const [showOptionsMenu, setShowOptionsMenu] = useState(false);
@@ -25,7 +25,11 @@ export default function InspectorBrushItem ({
     if (!canvas.current) return;
     const ctx = canvas.current.getContext('2d');
     if (!ctx) return;
-    drawBrushPreview(canvas.current, `brush-${index}`, () => ({ ...brush, brushShape: brush.shape }), {
+    drawBrushPreview(canvas.current, `brush-${index}`, () => ({
+      ...brush,
+      brushShape: brush.shape,
+      fillColorRgba: color
+    }), {
       size: 16,
       scale: 1.3 * MAX_PREVIEW_HEIGHT / ((canvas.current.clientHeight || 80) * window.devicePixelRatio),
       sineAmp: -4,
@@ -39,7 +43,7 @@ export default function InspectorBrushItem ({
   }, [ // eslint-disable-line react-hooks/exhaustive-deps
     brush.brushResolution, brush.brushSpacing, brush.brushScatterAmount,
     brush.brushRotationMode, brush.brushRotationOffset,
-    brush.brushShape, brush.fillColorRgba
+    brush.brushShape, color
   ]);
   const { ref: previewContainerRef } = useResizeDetector({
     onResize: updateBrushPreview,

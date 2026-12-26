@@ -13,14 +13,11 @@ import { drawBrushPreview } from "./InspectorBrushPreview";
 // Each field matches the keys stored/loaded by saveBrush / applyBrush.
 export const DEFAULT_BRUSH_PROPS = {
   shape: 'circle',
-  brushSize: 10,
   brushResolution: 1,
   brushSpacing: 0.2,
   brushScatterAmount: 0,
   brushRotationMode: 'fixed',
   brushRotationOffset: 0,
-  brushStabilizerWeight: 20,
-  fillColorRgba: '#000000',
 };
 export const DEFAULT_BRUSHES = [
   { name: 'Basic', ...DEFAULT_BRUSH_PROPS, isPresetBrush: true },
@@ -288,6 +285,7 @@ export default function InspectorBrush ({
         {/* Brush list — hidden while editing */}
         <InspectorBrushList
           savedBrushes={savedBrushes}
+          color={brushPreviewSettings.fillColorRgba}
           allShapes={allShapes}
           selectedBrushIndex={selectedBrushIndex}
           selectBrush={selectBrush}
