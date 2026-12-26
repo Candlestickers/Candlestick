@@ -29,7 +29,7 @@ const _drawBrushStamp = (ctx, x, y, size, shape, rotation, color, curveSegs = 24
 // Polygon-approximation fallback when potrace is unavailable
 const _brushPreviewFallback = (ctx, W, H, bgColor, brushColor, shape, spacing,
 scatterAmount, rotationMode, rotationOffset, smoothness, stampSize, stepDist,
-margin, amplitude, pathW, numSteps) => {
+margin, amplitude, frequency, pathW, numSteps) => {
     // This path draws straight to the visible canvas synchronously (no async
     // gap), so filling the background here right before the stamps is safe -H.A.
     ctx.fillStyle = bgColor;
@@ -42,7 +42,7 @@ margin, amplitude, pathW, numSteps) => {
         const t = numSteps > 1 ? i / (numSteps - 1) : 0;
         const sz = stampSize;
         let x = margin + t * pathW;
-        let y = H / 2 + Math.sin(t * Math.PI * 2.5) * amplitude;
+        let y = H / 2 + Math.sin(t * Math.PI * frequency) * amplitude;
         if (jitterAmt > 0) { x += (rand() - 0.5) * jitterAmt; y += (rand() - 0.5) * jitterAmt; } else { rand(); rand(); }
         const rotation = _brushPreviewRotation(rotationMode, rotationOffset, t, pathW, amplitude, rand);
         const r4 = rand(), r5 = rand();
@@ -59,7 +59,7 @@ export const drawBrushPreview = (canvas, id, getSettings, args) => {
   const getThisRenderSeq = () => ++renderIds[id];
   const thisRenderIsStale = (seq) => renderIds[id] !== seq;
 
-  let { size, scale, sineAmp, sineFreq, canvasMargin } = args || {};
+  let { size, scale, sineAmp, sineFreq, canvasMargin, renderFallback } = args || {};
   
   // Size the canvas buffer to physical pixels so it's sharp on Retina/HiDPI displays.
   // Only touch canvas.width/height when they actually change — assigning to either,
@@ -117,6 +117,13 @@ export const drawBrushPreview = (canvas, id, getSettings, args) => {
   const amplitude = (H - stampSize * 2) / SINE_AMPLITUDE_DIVISOR;
   const pathW = W - margin * 2;
   const numSteps = Math.ceil(pathW / stepDist) + 1;
+
+  if (renderFallback) {
+    updateCanvasDimensions();
+    _brushPreviewFallback(ctx, W, H, bgColor, brushColor, shape, spacing,
+      scatterAmount, rotationMode, rotationOffset, smoothness, stampSize, stepDist,
+      margin, amplitude, SINE_FREQUENCY, pathW, numSteps);
+  }
 
   // Rasterize stamps onto a TRANSPARENT offscreen canvas.
   // potrace.createFromImage classifies pixels by alpha (alpha > 155 = foreground).

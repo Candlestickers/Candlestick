@@ -20,8 +20,9 @@ export default function InspectorBrushItem ({
 
   const canvas = useRef(null);
   const menuButton = useRef(null);
+  const justMounted = useRef(true);
 
-  function updateBrushPreview () {
+  function updateBrushPreview (showFallbackWhenLoading) {
     if (!canvas.current) return;
     const ctx = canvas.current.getContext('2d');
     if (!ctx) return;
@@ -35,11 +36,13 @@ export default function InspectorBrushItem ({
       sineAmp: -4,
       sineFreq: 2,
       // Somewhat arbitrary but works well enough I guess
-      canvasMargin: 6 + Math.max(1, canvas.current.clientWidth / MIN_PREVIEW_WIDTH) * 10
+      canvasMargin: 6 + Math.max(1, canvas.current.clientWidth / MIN_PREVIEW_WIDTH) * 10,
+      renderFallback: showFallbackWhenLoading
     });
   }
   useEffect(() => {
-    updateBrushPreview();
+    updateBrushPreview(justMounted.current);
+    justMounted.current = false;
   }, [ // eslint-disable-line react-hooks/exhaustive-deps
     brush.brushResolution, brush.brushSpacing, brush.brushScatterAmount,
     brush.brushRotationMode, brush.brushRotationOffset,
