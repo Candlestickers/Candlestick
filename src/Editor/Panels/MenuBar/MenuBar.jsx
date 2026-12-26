@@ -53,6 +53,7 @@ class MenuBar extends Component {
           <MenuBarButton
             text="new"
             action={this.props.openNewProjectConfirmation}
+            useClickEvent={true}
           />
 
           <MenuBarButton
@@ -86,7 +87,7 @@ class MenuBar extends Component {
   renderMobile = () => {
     return (
       <div className="docked-pane menu-bar">
-        <MenuBarIconButton icon="hamburger" action={() => this.props.openModal('MobileMenuModal')}/>
+        <MenuBarIconButton icon="hamburger" action={() => this.props.openModal('MobileMenuModal')} useClickEvent={true}/>
 
         <MenuBarSupportButton
           icon="redheart"

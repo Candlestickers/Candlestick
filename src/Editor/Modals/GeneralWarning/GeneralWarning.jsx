@@ -55,6 +55,7 @@ class GeneralWarning extends Component {
                   className="general-warning-modal-button"
                   color='gray'
                   action={this.cancelAndToggle}
+                  useClickEvent={true}
                   text={this.props.info.cancelText}
                   icon={this.props.info.cancelIcon}
                   iconClassName="cancel-icon"
@@ -65,6 +66,7 @@ class GeneralWarning extends Component {
                   className="general-warning-modal-button"
                   color='green'
                   action={this.acceptAndToggle}
+                  useClickEvent={true}
                   text={this.props.info.acceptText}
                   icon={this.props.info.acceptIcon}
                   iconClassName="create-icon"
