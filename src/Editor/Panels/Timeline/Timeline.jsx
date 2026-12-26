@@ -54,9 +54,16 @@ class Timeline extends Component {
     this.props.project.guiElement.canvasContainer = canvasContainerElem;
     this.props.project.guiElement.draw();
     canvasContainerElem.addEventListener('wickFrameSizeScroll', this._onFrameSizeScroll);
+
+    // Android can finish laying out the panels after the window resize event
+    if (document.documentElement.classList.contains('android-app') && window.ResizeObserver) {
+      this.resizeObserver = new ResizeObserver(() => this.props.project.guiElement.draw());
+      this.resizeObserver.observe(canvasContainerElem);
+    }
   }
 
   componentWillUnmount () {
+    if (this.resizeObserver) this.resizeObserver.disconnect();
     if (this.canvasContainer.current) {
       this.canvasContainer.current.removeEventListener('wickFrameSizeScroll', this._onFrameSizeScroll);
     }
