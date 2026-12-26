@@ -491,7 +491,7 @@ class HotKeyInterface extends Object {
       'activate-eyedropper': (() => this.editor.setActiveTool("eyedropper")),
       'deactivate-eyedropper': this.editor.activateLastTool,
       'activate-pan': (() => this.editor.setActiveTool("pan")),
-      'deactivate-pan': this.editor.activateLastTool,
+      'deactivate-pan': (() => { this.editor.project.activeTool.fireEvent({eventName: 'canvasViewTransformed'}); this.editor.activateLastTool(); }),
       'activate-zoom': (() => this.editor.setActiveTool("zoom")),
       'delete': this.editor.deleteSelectedObjects,
       'preview-play-toggle': this.editor.togglePreviewPlaying,
@@ -552,6 +552,18 @@ class HotKeyInterface extends Object {
         this.wrapHotkeyFunction(e, name, origHandler);
       });
     }
+
+    // activate/deactivate pan with middle-clicking
+    document.addEventListener('mousedown', (e) => {
+      if(e && e.button === 1) {
+        this.editor.setActiveTool("pan");
+      }
+    }, true);
+    document.addEventListener('mouseup', (e) => {
+      if(e && e.button === 1 && this.editor.project.activeTool.name === "pan") {
+        this.editor.activateLastTool();
+      }
+    });
 
     // Emergency stopgap to make sure the repeat timers don't get stuck
     document.addEventListener('keyup', () => {
