@@ -105,17 +105,14 @@ Wick.Tools.FillBucket = class extends Wick.Tool {
 
                     if (path) {
                         path.fillColor = this.getSetting('fillColor').rgba;
-                        path.name = null;
 
-                        // Insert where you had it before
-                        if (e.item) {
+                        if (e.item) { // used fill bucket on top of an object
                             path.insertAbove(e.item);
-                        } else {
+                        } else { // used fill bucket in empty space: can safely place behind everything
                             this.paper.project.activeLayer.addChild(path);
+                            this.paper.OrderingUtils.sendToBack([path]);
                         }
 
-                        // Now add to project/history & fire event
-                        this.addPathToProject(path);
                         this.fireEvent({ eventName: 'canvasModified', actionName: 'fillbucket' });
                     }
                 }, onError: (message) => {
