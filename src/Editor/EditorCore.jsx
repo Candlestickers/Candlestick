@@ -1914,8 +1914,8 @@ class EditorCore extends Component {
         if (this.state.previewPlaying) return;
         if (this.state.activeModalName !== null) return;
 
-        window.Wick.AutoSave.save(this.project, () => {
-            callback();
+        window.Wick.AutoSave.save(this.project, error => {
+            if (!error) callback();
         });
     }
 
@@ -1930,7 +1930,11 @@ class EditorCore extends Component {
             } else {
                 this.showWaitOverlay();
                 window.Wick.AutoSave.load(autosaveList[0].uuid, project => {
-                    this.setupNewProject(project);
+                    if (project) {
+                        this.setupNewProject(project);
+                    } else {
+                        this.toast('Could not recover the autosaved project.', 'error');
+                    }
                     this.hideWaitOverlay();
                     callback();
                 });
