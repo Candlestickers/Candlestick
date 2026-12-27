@@ -1226,7 +1226,7 @@ class Editor extends EditorCore {
                                     <div className={classNames("toolbox-container", { 'toolbox-container-medium': renderSize === 'medium' }, { 'toolbox-container-small': renderSize === 'small' })}>
                                         <DockedPanel showOverlay={this.state.previewPlaying}>
                                             <Toolbox
-                                                project={this.state.project}
+                                                project={this.project}
                                                 getActiveToolName={() => this.getActiveTool().name}
                                                 activeToolName={this.getActiveTool().name}
                                                 setActiveTool={this.setActiveTool}

@@ -30,6 +30,26 @@ import PopupMenu from 'Editor/Util/PopupMenu/PopupMenu';
 
 var classNames = require('classnames');
 
+function mobileCanvasActions(project, previewPlaying) {
+  const selected = previewPlaying ? [] : project.selection.getSelectedObjects('Canvas');
+  if (!selected.length) return {};
+
+  // Check for an unselected neighbor for layers
+  const items = new Set(selected.map(object => object.view.item || object.view.group));
+  let backward = false;
+  let forward = false;
+  for (const item of items) {
+    if (item.previousSibling && !items.has(item.previousSibling)) backward = true;
+    if (item.nextSibling && !items.has(item.nextSibling)) forward = true;
+    if (backward && forward) break;
+  }
+
+  // account for text and images (cannot perform boolean operations)
+  const boolean = selected.length > 1 && !!project.activeFrame &&
+    selected.every(object => object.view.item instanceof window.paper.PathItem);
+  return { alignment: true, layers: backward || forward, backward, forward, boolean, more: true };
+}
+
 class Toolbox extends Component {
   constructor(props) {
     super(props);
@@ -331,38 +351,32 @@ class Toolbox extends Component {
     }
   }
 
-renderCanvasActionsMobile = () => {
-  return (
-    <div className="toolbox-actions-right-container">
-      <div className="toolbox-actions-right">
-        
-
-        <div id="alignment-canvas-actions-popover-button">
-          {this.renderToolButtonFromAction(this.props.editorActions.showAlignmentCanvasActions)}
+  renderCanvasActionsMobile = () => {
+    const { project, previewPlaying, editorActions } = this.props;
+    const available = mobileCanvasActions(project, previewPlaying);
+    return (
+      <div className="toolbox-actions-right-container">
+        <div className="toolbox-actions-right">
+          {available.alignment && <div id="alignment-canvas-actions-popover-button">
+            {this.renderToolButtonFromAction(editorActions.showAlignmentCanvasActions)}
+          </div>}
+          {available.layers && <div id="layers-canvas-actions-popover-button">
+            {this.renderToolButtonFromAction(editorActions.showLayersCanvasActions)}
+          </div>}
+          {available.boolean && <div id="boolean-canvas-actions-popover-button">
+            {this.renderToolButtonFromAction(editorActions.showBooleanCanvasActions)}
+          </div>}
+          {available.more && <div id="more-canvas-actions-popover-button">
+            {this.renderToolButtonFromAction(editorActions.showMoreCanvasActions)}
+          </div>}
+          {available.more && <ToolboxBreak className="mobile" />}
+          {this.renderToolButtonFromAction(editorActions.undo)}
+          {this.renderToolButtonFromAction(editorActions.redo)}
+          <CanvasActions {...this.props} available={available} />
         </div>
-
-        <div id="layers-canvas-actions-popover-button">
-          {this.renderToolButtonFromAction(this.props.editorActions.showLayersCanvasActions)}
-        </div>
-
-        <div id="boolean-canvas-actions-popover-button">
-          {this.renderToolButtonFromAction(this.props.editorActions.showBooleanCanvasActions)}
-        </div>
-
-        <div id="more-canvas-actions-popover-button">
-          {this.renderToolButtonFromAction(this.props.editorActions.showMoreCanvasActions)}
-        </div>
-
-        <ToolboxBreak className="mobile" />
-        
-        {this.renderToolButtonFromAction(this.props.editorActions.undo)}
-        {this.renderToolButtonFromAction(this.props.editorActions.redo)}
-
-        <CanvasActions {...this.props} />
       </div>
-    </div>
-  )
-}
+    )
+  }
 
 
 
