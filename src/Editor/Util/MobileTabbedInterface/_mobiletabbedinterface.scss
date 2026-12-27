@@ -68,6 +68,11 @@ $header-height: 42px;
     border-top: 4px solid $code-pink; 
 }
 
+.mobile-tabbed-interface-main-tab.selected.mobile-brush-tab,
+.mobile-tabbed-interface-main-tab.selected.mobile-shapes-tab {
+    border-top-color: $tool-purple;
+}
+
 .mobile-tabbed-interface-main-tab.selected.mobile-asset-tab {
     border-top: 4px solid $asset-green; 
 }

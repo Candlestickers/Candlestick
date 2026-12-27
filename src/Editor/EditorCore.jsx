@@ -45,6 +45,7 @@ class EditorCore extends Component {
      * @param {string} newTool - The string representation of the tool to switch to.
      */
     setActiveTool = (newTool) => {
+        this.mobileContainer.current?.onToolSelected(newTool);
         if (newTool !== this.getActiveTool().name) {
             this.lastUsedTool = this.getActiveTool();
             this.project.activeTool = newTool;

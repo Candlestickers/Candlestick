@@ -85,6 +85,19 @@ $toolbox-max-button-size: 30px;
   margin-right: 0;
 }
 
+// Keep the six tools and all four selection actions visible on narrow phones.
+@media (max-width: 355px) {
+  .medium-toolbox-row:first-child {
+    .toolbox-item.mobile {
+      margin-left: 0;
+    }
+
+    .toolbox-break.mobile {
+      margin: 0 1px;
+    }
+  }
+}
+
 .tool-selector-item {
   margin-top: $tool-button-margin;
   margin-bottom: $tool-button-margin;

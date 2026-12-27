@@ -56,6 +56,25 @@ $inspector-transition-duration: 0.2s;
   display: none; /* Chrome/Safari/Edge */
 }
 
+.inspector-shapes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
+  align-content: start;
+  overflow-y: auto;
+  gap: 6px;
+  padding: $inspector-padding;
+
+  .action-button-tool {
+    height: 48px;
+    background-color: $editor-secondary;
+  }
+
+  .action-button-single-icon {
+    width: 26px;
+    height: 26px;
+  }
+}
+
 /* Brush shape grid — thin scrollbar, only visible on hover */
 .brush-shape-scroll {
   scrollbar-width: thin;

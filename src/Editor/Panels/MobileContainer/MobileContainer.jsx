@@ -23,7 +23,9 @@ import './_mobilecontainer.scss';
 import MobileTabbedInterface from '../../Util/MobileTabbedInterface/MobileTabbedInterface';
 import Timeline from '../Timeline/Timeline';
 import Inspector from '../Inspector/Inspector';
+import InspectorShapes, { shapeTools } from '../Inspector/InspectorShapes';
 import brushIcon from 'resources/toolbar-icons/brush.svg';
+import shapesIcon from 'resources/toolbar-icons/shapes.svg';
 import MobileInspector, { inspectorTabs } from './MobileInspector/MobileInspector'
 import MobileAssetLibrary from './MobileAssetLibrary/MobileAssetLibrary';
 //import AssetLibrary from '../AssetLibrary/AssetLibrary';
@@ -49,7 +51,7 @@ class MobileContainer extends Component {
         const availableTabs = MobileContainer.getAvailableTabs(props);
         this.state = {
             availableTabs,
-            selectedTab: availableTabs.includes('brush') ? 'brush' : 'timeline',
+            selectedTab: availableTabs.find(tab => tab === 'brush' || tab === 'shapes') || 'timeline',
         };
     }
 
@@ -59,14 +61,15 @@ class MobileContainer extends Component {
         if (inspectorContent && inspectorContent.length > 0) tabs.push('inspector');
         if (props.selectionIsScriptable()) tabs.push('code');
         if (props.activeTool === 'brush') tabs.push('brush');
+        if (shapeTools.includes(props.activeTool)) tabs.push('shapes');
         tabs.push('asset');
         return tabs;
     }
 
     static getDerivedStateFromProps(props, state) {
         const availableTabs = MobileContainer.getAvailableTabs(props);
-        // Prefer Brush, then Inspector, when multiple panels appear together.
-        const addedTab = ['brush', 'inspector', 'code'].find(tab =>
+        // Prefer the active tool when several panels appear together.
+        const addedTab = ['brush', 'shapes', 'inspector', 'code'].find(tab =>
             availableTabs.includes(tab) && !state.availableTabs.includes(tab));
         // dont interrupt selections that occue in timeline
         if (state.selectedTab === 'timeline' && (addedTab === 'inspector' || addedTab === 'code') &&
@@ -79,6 +82,14 @@ class MobileContainer extends Component {
             return { availableTabs, selectedTab };
         }
         return null;
+    }
+
+    // Reopen an existing tab only on explicit tool selection, not on timeline edits.
+    onToolSelected = tool => {
+        if (shapeTools.includes(tool) && this.state.availableTabs.includes('shapes') &&
+            this.state.selectedTab !== 'shapes') {
+            this.setState({ selectedTab: 'shapes' });
+        }
     }
 
     renderTimeline = (props) => {
@@ -172,6 +183,8 @@ class MobileContainer extends Component {
             inspector: { icon: inspectorIcon, iconActive: inspectorIconActive, iconAlt: 'inspector icon', render: () => this.renderInpector(this.props) },
             code: { icon: codeIcon, iconActive: codeIconActive, iconAlt: 'code editor icon', render: () => this.renderCode(this.props) },
             brush: { icon: brushIcon, iconActive: brushIcon, iconAlt: 'brush settings', render: () => <div className="mobile-brush-panel"><Inspector {...this.props} activeTool="brush" /></div> },
+            shapes: { icon: shapesIcon, iconActive: shapesIcon, iconAlt: 'shapes', render: () =>
+                <InspectorShapes activeTool={this.props.activeTool} setActiveTool={this.props.setActiveTool} /> },
             asset: { icon: assetIcon, iconActive: assetIconActive, iconAlt: 'asset library icon', render: () => this.renderAsset(this.props) },
         };
         return (

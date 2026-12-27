@@ -299,6 +299,7 @@ class Editor extends EditorCore {
 
         this.canvasComponent = null;
         this.timelineComponent = null;
+        this.mobileContainer = React.createRef();
 
         this.lastUsedTool = 'cursor';
 
@@ -1344,6 +1345,7 @@ class Editor extends EditorCore {
                                                 <DockedPanel showOverlay={this.state.previewPlaying}>
                                                     {renderSize === "small"
                                                         && <MobileContainer
+                                                            ref={this.mobileContainer}
                                                             activeTool={this.getActiveTool().name}
                                                             setActiveTool={this.setActiveTool}
                                                             getToolSettingRestrictions={this.getToolSettingRestrictions}

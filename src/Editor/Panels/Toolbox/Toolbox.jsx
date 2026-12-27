@@ -26,11 +26,10 @@ import ToolboxBreak from './ToolboxBreak/ToolboxBreak';
 import ToolButton from './ToolButton/ToolButton';
 import ToolSettings from './ToolSettings/ToolSettings';
 import CanvasActions from './CanvasActions/CanvasActions';
+import { shapeTools } from '../Inspector/InspectorShapes';
 import PopupMenu from 'Editor/Util/PopupMenu/PopupMenu';
 
 var classNames = require('classnames');
-
-const shapeTools = ['rectangle', 'ellipse'];
 
 function mobileCanvasActions(project, previewPlaying) {
   const selected = previewPlaying ? [] : project.selection.getSelectedObjects('Canvas');
@@ -76,12 +75,13 @@ class Toolbox extends Component {
       cursors: {active: 'cursor', options: ['cursor', 'pathcursor']},
       brushes: {active: 'brush', options: ['brush', 'pencil']},
       eraser: 'eraser',
-      shapes: {active: shapeTools[0], options: [...shapeTools, 'line', 'text']},
+      shapes: 'shapes',
+      text: 'text',
       tools: {active: 'fillbucket', options: ['fillbucket', 'eyedropper']}
     }
   }
 
-  // Keep the last shape selected by a shortcut or the mobile tool menu.
+  // Keep the last shape selected by a shortcut or the inspector.
   static getDerivedStateFromProps({ activeToolName }, { shapeTool }) {
     if (activeToolName !== shapeTool && shapeTools.includes(activeToolName)) {
       return { shapeTool: activeToolName };
@@ -118,6 +118,11 @@ class Toolbox extends Component {
     );
   }
 
+  renderShapesButton = () => (
+    <ToolButton key="shapes" {...this.toolButtonProps} keyMap={this.props.keyMap}
+      name={this.state.shapeTool} icon="shapes" tooltip="Shapes" shortcutTools={shapeTools} />
+  )
+
   renderToolButtons = () => {
     return (
       <div className="tool-collection-container">
@@ -125,9 +130,7 @@ class Toolbox extends Component {
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='brush' tooltip="Brush" />
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='pencil' tooltip="Pencil" />
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='eraser' tooltip="Eraser" />
-        <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name={this.state.shapeTool}
-          icon="shapes" tooltip="Shapes" shortcutTools={shapeTools} />
-        <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='line' tooltip="Line" />
+        {this.renderShapesButton()}
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='pathcursor' tooltip="Path Cursor" />
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='text' tooltip="Text" />
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='fillbucket' tooltip="Fill Bucket" />
@@ -312,6 +315,7 @@ class Toolbox extends Component {
       <div className="tool-collection-container">
         {Object.keys(this.toolDropdowns).map((key) => {
           let val = this.toolDropdowns[key];
+          if (val === 'shapes') return this.renderShapesButton();
           if (typeof val === 'string') {
             return (<ToolButton key={key} {...this.toolButtonProps} iconClassName="bump-up-no-dropdown" className={classNames("toolbox-item", "mobile")} name={val}/>);
           }
@@ -324,7 +328,6 @@ class Toolbox extends Component {
                 action={() => this.props.setActiveTool(val.active)} 
                 secondaryAction={() => this.toggleDropdownSelector(key)} 
                 name={val.active}
-                icon={shapeTools.includes(val.active) ? 'shapes' : val.active}
                 dropdown={true}/>
               <PopupMenu
                 mobile={true}
@@ -338,7 +341,6 @@ class Toolbox extends Component {
                     return (option !== val.active && <ToolButton    
                       key={option}
                       {...this.toolButtonProps}
-                      useClickEvent={key === 'shapes'}
                       action={() => {
                         val.active = option;
                         this.props.setActiveTool(option);
