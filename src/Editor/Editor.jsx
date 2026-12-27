@@ -267,9 +267,13 @@ class Editor extends EditorCore {
             onChange: this.handleWickFileLoad,
         });
 
-        // Wick file input
+        const assetTypes = window.Wick.FileAsset.getValidExtensions().concat('video/*');
+        // WebKitGTK filters by MIME type and can hide sounds listed only by extension.
+        if (window.__TAURI__ && /Linux/i.test(navigator.userAgent) && !isAndroid()) {
+            assetTypes.push(...window.Wick.SoundAsset.getValidMIMETypes());
+        }
         this.openAssetFileFromClient = window.createFileInput({
-            accept: window.Wick.FileAsset.getValidExtensions().join(', ') + ', video/*',
+            accept: assetTypes.join(', '),
             onChange: this.handleAssetFileImport,
             multiple: true,
         });
