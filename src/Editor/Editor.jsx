@@ -521,9 +521,10 @@ class Editor extends EditorCore {
      * Resets the editor in preparation for a project load.
      */
     resetEditorForLoad = () => {
+        console.log("reseteditorforload");
         // Re-apply saved frame size so HIDE_CONTENT_DOTS and cell dims are correct after every project load
         if (window.Wick && window.Wick.GUIElement) {
-            let value = parseInt(localStorage.getItem('wickEditorFrameSizeValue') || window.Wick.GUIElement.FRAME_NORMAL_W);
+            let value = parseInt(localStorage.getItem('candlestickFrameWidth') || window.Wick.GUIElement.FRAME_NORMAL_W);
             window.Wick.GUIElement.setFrameSize(value);
         }
     }

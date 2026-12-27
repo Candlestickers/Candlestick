@@ -102,7 +102,7 @@ Wick.GUIElement = class {
         this.gridCellWidth = w;
         this.gridCellHeight = h;
 
-        localStorage.setItem('wickEditorFrameSizeValue', w);
+        localStorage.setItem('candlestickFrameWidth', w);
         return w;
     }
 
@@ -232,13 +232,20 @@ Wick.GUIElement.FRAME_LARGE_W = 62;
 Wick.GUIElement.FRAME_LARGE_H = 52;
 
 { // initialize frame size
-    const _savedFrameSizeValue = parseInt(localStorage.getItem('wickEditorFrameSizeValue'));
-    const _savedFrameSizeMode = localStorage.getItem('wickEditorFrameSizeMode'); // old frame size storage, before v1.3.0
+    console.log("guielement");
+    const _savedFrameWidth = parseInt(localStorage.getItem('candlestickFrameWidth')); // current frame size storage
+    const _oldFrameSizeValue = parseInt(localStorage.getItem('wickEditorFrameSizeValue')); // frame size storage for 1.3
+    const _oldFrameSizeMode = localStorage.getItem('wickEditorFrameSizeMode'); // frame size storage before 1.3
     let initialSize;
-    if (_savedFrameSizeValue) { // user has already visited before without clearing storage
-        initialSize = _savedFrameSizeValue;
-    } else if(_savedFrameSizeMode) { // user has not used editor since before v1.3.0
-        switch(_savedFrameSizeMode) {
+    if (_savedFrameWidth) { // user has already visited before without clearing storage
+        initialSize = _savedFrameWidth;
+    } else if(_oldFrameSizeValue) { // user has used editor during 1.3.0 or 1.3.1
+        // approximately translate 1.3.0 value (0-150) to new value (between xsmall and large width)
+        initialSize = Math.round(_oldFrameSizeValue/150 * (Wick.GUIElement.FRAME_LARGE_W-Wick.GUIElement.FRAME_XSMALL_W) + Wick.GUIElement.FRAME_XSMALL_W);
+        console.log(_oldFrameSizeValue);
+        console.log(initialSize);
+    } else if(_oldFrameSizeMode) { // user has not used editor since before v1.3.0
+        switch(_oldFrameSizeMode) {
             case 'small':
                 initialSize = Wick.GUIElement.FRAME_SMALL_W;
                 break;

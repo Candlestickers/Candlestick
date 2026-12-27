@@ -65,7 +65,7 @@ class Timeline extends Component {
   _onFrameSizeScroll = (e) => {
     let step = e.detail.delta > 0 ? 1 : -1;
     let value = parseInt(
-      localStorage.getItem('wickEditorFrameSizeValue') || window.Wick.GUIElement.FRAME_NORMAL_W
+      localStorage.getItem('candlestickFrameWidth') || window.Wick.GUIElement.FRAME_NORMAL_W
     ) + step;
 
     window.Wick.GUIElement.setFrameSize(value);

@@ -37,7 +37,7 @@ class EditorSettings extends Component {
     this.state = {
       clipboardMode: localStorage.getItem('CandleClipboardMode') || 'wick',
       frameSizeValue: (() => {
-        const stored = localStorage.getItem('wickEditorFrameSizeValue');
+        const stored = localStorage.getItem('candlestickFrameWidth');
         if (stored !== null) return parseInt(stored);
         // migrate old string value
         // if neither frameSizeValue nor frameSizeMode exist, falls back to normal frame width
