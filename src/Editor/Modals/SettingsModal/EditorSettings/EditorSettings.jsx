@@ -128,7 +128,7 @@ class EditorSettings extends Component {
 
         </div>
 
-        <div className="editor-settings-group">
+        <div className="editor-settings-group timeline-settings">
           <label className="editor-settings-group-title">Timeline</label>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <img alt="" src={

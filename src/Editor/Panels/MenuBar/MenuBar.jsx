@@ -76,6 +76,7 @@ class MenuBar extends Component {
           <MenuBarIconButton
             icon="gear"
             action={() => this.props.openModal('SettingsModal')}
+            useClickEvent={true}
             tooltip="Editor Settings"
             tooltipPlace="left"
             id="editor-settings-button" />

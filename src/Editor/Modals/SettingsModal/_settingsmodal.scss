@@ -21,8 +21,6 @@
 
  $settings-modal-height: 375px;
  $settings-title-height: 32px;
- $modal-margin: 15px;
- $settings-body-height: $settings-modal-height - $settings-title-height - (2 * $modal-margin);
 
 .settings-modal-title {
     height: $settings-title-height;
@@ -36,15 +34,51 @@
 
 .settings-modal-body {
     width: 100%;
-    height: $settings-body-height;
+    flex: 1;
+    min-height: 0;
 }
 
 .settings-modal-container {
     width: 500px;
     height: $settings-modal-height;
+    max-height: calc(100% - 16px);
 }
 .settings-modal-container.mobile {
     width: 80%;
-    max-width: 400px;
+    max-width: 500px;
     height: 500px;
+}
+
+// Reserve 28px action buttons and their 18px bottom inset -H.A. :P
+#project-settings-interior-content {
+    height: calc(100% - 46px);
+    overflow-y: auto;
+}
+
+@media (max-height: 390px) {
+    .settings-modal-container {
+        padding-block: 8px;
+
+        #modal-close-icon-container {
+            top: 10px;
+        }
+    }
+
+    .settings-modal-title {
+        height: 26px;
+        min-height: 26px;
+    }
+
+    .settings-modal-container .project-setting-element {
+        margin-top: 8px;
+    }
+
+    #keyboard-shortcuts-body {
+        max-height: calc(100% - 46px);
+        overflow-y: auto;
+
+        table.tableSection tbody {
+            height: auto;
+        }
+    }
 }

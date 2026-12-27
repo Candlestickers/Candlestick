@@ -23,15 +23,24 @@
   width: 100%;
   height: 100%;
   overflow-y: auto;
-  scrollbar-width: none;       // Firefox
-  -ms-overflow-style: none;    // IE/Edge
-  &::-webkit-scrollbar {
-    display: none;             // Chrome/Safari/WebKit
+  scrollbar-width: thin;
+
+  @media (min-width: 600px) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+    align-content: start;
+    align-items: start;
+
+    .timeline-settings {
+      grid-column: 2;
+      grid-row: 1 / 3;
+    }
   }
 }
 
 .editor-settings-group {
-  margin-top: 8px;
+  margin-top: 6px;
   display: flex;
   flex-flow: column;
   width: 100%;
@@ -39,9 +48,8 @@
 }
 
 .editor-settings-row {
-  height: 40px;
   color: white;
-  margin-top: 15px; 
+  margin-top: 2px;
 }
 
 .editor-settings-color-containers-row {
@@ -76,6 +84,7 @@
 // }
 
 .editor-settings-group-title {
+  margin-bottom: 0;
   font-size: 20px;
   color: $editor-modal-text-gray;
 }
