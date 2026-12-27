@@ -18,6 +18,7 @@
  */
 
 import { Component } from 'react';
+import { isMobile } from 'react-device-detect';
 // import { readFile } from '@tauri-apps/plugin-fs'; // 
 import VideoExport from './export/VideoExport';
 import GIFExport from './export/GIFExport';
@@ -2501,8 +2502,28 @@ class EditorCore extends Component {
         const file = e.target.files[0];
         if (!file) return;
 
-        // Keep the File, but clear the picker so choosing it again fires change.
-        if (e.target.type === 'file') e.target.value = '';
+        if (e.target.type === 'file') {
+            // Keep the File, but clear the picker so choosing it again fires change.
+            e.target.value = '';
+
+            // Wide phones and tablets can show Open directly in the toolbar.
+            const mobileMenu = this.state.activeModalName === 'MobileMenuModal';
+            const mobileToolbar = isMobile && !this.state.activeModalName;
+            if ((mobileMenu || mobileToolbar) && /\.(wick|zip)$/i.test(file.name) && !this.project.isBlank) {
+                this.openWarningModal({
+                    title: "Open Project?",
+                    description: "Unsaved changes will be lost.",
+                    acceptText: "Open",
+                    acceptIcon: "load-white",
+                    cancelIcon: "cancel-white",
+                    acceptAction: () => this.importProjectAsWickFile(file),
+                    cancelAction: () => {},
+                    finalAction: () => {},
+                });
+                return;
+            }
+            if (mobileMenu) this.closeActiveModal();
+        }
 
         // if file is a PDF, handle differently
         if (file.type === 'application/pdf') {
