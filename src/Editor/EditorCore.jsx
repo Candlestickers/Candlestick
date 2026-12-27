@@ -1095,6 +1095,24 @@ class EditorCore extends Component {
         return false;
     }
 
+    promptForVideoFPS = (file) => {
+        const defaultFPS = Math.min(60, this.project.framerate);
+        // Android's prompt leaves the input empty even when a default is provided.
+        const input = window.prompt(
+            `Enter FPS for ${file.name} (1–60). Leave blank for ${defaultFPS} FPS.`,
+            String(defaultFPS)
+        );
+        if (input === null) return null;
+        if (!input.trim()) return defaultFPS;
+
+        const fps = Number(input);
+        if (!Number.isFinite(fps)) {
+            this.toast('Enter a number between 1 and 60 for FPS.', 'warning');
+            return null;
+        }
+        return Math.max(1, Math.min(60, fps));
+    }
+
     /**
      * Creates and imports Wick Assets from the acceptedFiles list, and displays an alert message for rejected files.
      * @param {File[]} acceptedFiles - Files uploaded by user with supported MIME types to import into the project
@@ -1104,15 +1122,12 @@ class EditorCore extends Component {
     createAssets = (acceptedFiles, rejectedFiles, options) => {
         if (!options) options = {};
 
-        let toastID = this.toast('Importing files...', 'info');
-
-        // Error message for failed uploads
+        // Videos show their own progress only after the FPS prompt is confirmed.
         if (rejectedFiles.length > 0) {
             let fileNamesRejected = rejectedFiles.map(file => file.name).join(', ');
-            this.updateToast(toastID, {
-                type: 'error',
-                text: 'Could not import files: ' + fileNamesRejected
-            });
+            this.toast('Could not import files: ' + fileNamesRejected, 'error');
+        } else if (Array.from(acceptedFiles).some(file => !file.type.startsWith('video/'))) {
+            this.toast('Importing files...', 'info');
         }
 
         let createCallback = (asset) => {
@@ -1137,7 +1152,8 @@ class EditorCore extends Component {
                 });
             } else if (acceptedFiles[i].type.startsWith('video/')) {
                 const mp4File = acceptedFiles[i];
-                const fps = Math.max(1, Math.min(60, Number(prompt('Enter FPS for ' + mp4File.name, String(this.project.framerate)) || this.project.framerate)));
+                const fps = this.promptForVideoFPS(mp4File);
+                if (fps === null) continue;
                 const mp4ToastID = this.toast(`Importing ${mp4File.name}…`, 'info', { autoClose: false });
                 this.showWaitOverlay();
                 this.importMP4AsAsset({
@@ -2544,7 +2560,12 @@ class EditorCore extends Component {
 
         // if an mp4 file then translate it before opening it
         try {
-            const fps = Math.max(1, Math.min(60, Number(prompt("Enter FPS", String(this.project.framerate)) || this.project.framerate)));
+            const fps = this.promptForVideoFPS(file);
+            if (fps === null) {
+                // Allow the same video to be selected again after cancelling.
+                if (e.target.type === 'file') e.target.value = '';
+                return;
+            }
             const toastID = this.toast(`Loading ${file.name}…`, 'info', { autoClose: false });
 
             // NOTE: must set up the new project BEFORE importing so assets have

@@ -1123,7 +1123,10 @@ class Editor extends EditorCore {
     }
 
     handleAssetFileImport = (e) => {
-        this.createAssets(e.target.files, []);
+        const files = Array.from(e.target.files);
+        // a cancelled video should be "re-selectable" again in the same picker
+        e.target.value = '';
+        this.createAssets(files, []);
     }
 
     openProjectFileDialog = () => {
