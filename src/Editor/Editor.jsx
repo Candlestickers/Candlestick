@@ -58,6 +58,7 @@ import EditorWrapper from './EditorWrapper';
 
 import { readFile } from '@tauri-apps/plugin-fs'
 import { invoke } from '@tauri-apps/api/core';
+import { isAndroid, openPendingAndroidProject } from '../tauri-android';
 
 function throttle(fn, wait) {
   let lastCall = 0;
@@ -361,6 +362,8 @@ class Editor extends EditorCore {
     }
 
 
+    openAndroidProject = () => openPendingAndroidProject(this);
+
     componentDidMount = () => {
         console.log("Project Mounted");
         document.addEventListener('visibilitychange', this.onVisibilityChange);
@@ -370,7 +373,12 @@ class Editor extends EditorCore {
         // onWindowResize() call above. second resize after a short delay to lets WebKit complete its paint before we recalculate panel sizes
         // THIS IS IMPORTANT for safari & mac builts -H.A.
         setTimeout(() => window.dispatchEvent(new Event('resize')), 150);
-        if (!this.tryToParseProjectURL()) {
+        if (isAndroid()) {
+            window.addEventListener('wick-project-open', this.openAndroidProject);
+            this.openAndroidProject().then(opened => {
+                if (!opened && !this.tryToParseProjectURL()) this.showAutosavedProjects();
+            });
+        } else if (!this.tryToParseProjectURL()) {
             this.showAutosavedProjects();
         }
 
@@ -404,6 +412,8 @@ class Editor extends EditorCore {
 
             window.alert = (text) => window.editor.toast(text);
 
+            if (isAndroid()) return;
+
             // Let Rust know we’re alive
             invoke('frontend_ready').catch(() => { })
 
@@ -427,6 +437,7 @@ class Editor extends EditorCore {
 
     // apparently need this for cleanup -H.A.
     componentWillUnmount = () => {
+        window.removeEventListener('wick-project-open', this.openAndroidProject);
         document.removeEventListener('visibilitychange', this.onVisibilityChange);
         window.removeEventListener('pagehide', this.flushAutosave);
         this.flushAutosave();

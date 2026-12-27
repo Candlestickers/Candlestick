@@ -26,6 +26,7 @@
     "save:allow-appendSave",
     "save:allow-finishSave",
     "save:allow-cancelSave",
+    "save:allow-takePendingProject",
     "log:default",
     "core:menu:default",
     "core:tray:default",

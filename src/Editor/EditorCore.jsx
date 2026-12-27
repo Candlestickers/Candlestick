@@ -1680,8 +1680,10 @@ class EditorCore extends Component {
      */
     // MP4 File Import stuff starts here -H.A.
     importProjectAsWickFile = (file) => {
+        this._openingWick = true;
         this.showWaitOverlay();
         window.Wick.WickFile.fromWickFile(file, project => {
+            this._openingWick = false;
             if (project) {
                 this.setupNewProject(project);
                 this.toast(`Opened ${file.name || "project"} successfully.`, 'success');
@@ -1738,8 +1740,9 @@ class EditorCore extends Component {
     }
 
     showAutosavedProjects = () => {
+        const startupProject = this.project;
         this.doesAutoSavedProjectExist(exists => {
-            if (exists) {
+            if (exists && this.project === startupProject && !this._openingWick) {
                 this.queueModal('AutosaveWarning');
             }
         });
@@ -2437,6 +2440,24 @@ class EditorCore extends Component {
         this.activateLastTool();
     }
 
+    openProjectWithConfirmation = (file) => {
+        if (this.project.isBlank) {
+            if (this.state.activeModalName === 'MobileMenuModal') this.closeActiveModal();
+            this.importProjectAsWickFile(file);
+            return;
+        }
+        this.openWarningModal({
+            title: "Open Project?",
+            description: "Unsaved changes will be lost.",
+            acceptText: "Open",
+            acceptIcon: "load-white",
+            cancelIcon: "cancel-white",
+            acceptAction: () => this.importProjectAsWickFile(file),
+            cancelAction: () => {},
+            finalAction: () => {},
+        });
+    }
+
     handleWickFileLoad = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -2448,18 +2469,8 @@ class EditorCore extends Component {
             // Wide phones and tablets can show Open directly in the toolbar.
             const mobileMenu = this.state.activeModalName === 'MobileMenuModal';
             const mobileToolbar = isMobile && !this.state.activeModalName;
-            if ((mobileMenu || mobileToolbar) && /\.(wick|zip)$/i.test(file.name) && !this.project.isBlank) {
-                this.openWarningModal({
-                    title: "Open Project?",
-                    description: "Unsaved changes will be lost.",
-                    acceptText: "Open",
-                    acceptIcon: "load-white",
-                    cancelIcon: "cancel-white",
-                    acceptAction: () => this.importProjectAsWickFile(file),
-                    cancelAction: () => {},
-                    finalAction: () => {},
-                });
-                return;
+            if ((mobileMenu || mobileToolbar) && /\.(wick|zip)$/i.test(file.name)) {
+                return this.openProjectWithConfirmation(file);
             }
             if (mobileMenu) this.closeActiveModal();
         }

@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import android.webkit.WebView
 import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
 import app.tauri.annotation.ActivityCallback
@@ -23,6 +24,40 @@ import java.util.concurrent.RejectedExecutionException
 
 @TauriPlugin
 class SavePlugin(private val activity: Activity) : Plugin(activity) {
+    private var editor: WebView? = null
+    private var pendingProject = projectUri(activity.intent)
+
+    override fun load(webView: WebView) {
+        editor = webView
+    }
+
+    private fun projectUri(intent: Intent): Uri? {
+        if (intent.action != Intent.ACTION_VIEW ||
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 ||
+            intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION == 0) return null
+        return intent.data?.takeIf {
+            it.scheme == "content" && it.authority != activity.packageName + ".fileprovider"
+        }
+    }
+
+    // A launch can arrive before the editor mounts. Consume each URI only once.
+    @Command
+    fun takePendingProject(invoke: Invoke) {
+        activity.runOnUiThread {
+            val uri = pendingProject
+            pendingProject = null
+            invoke.resolve(JSObject().put("uri", uri?.toString()))
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        pendingProject = projectUri(intent) ?: return
+        // Wake the WebView after Android resumes it. Never interpolate a URI into JavaScript.
+        editor?.post {
+            editor?.evaluateJavascript("window.dispatchEvent(new Event('wick-project-open'))", null)
+        }
+    }
+
     private data class Save(val id: String, val file: File, val name: String, val mime: String, val size: Long)
 
     // Keep file access and the single pending save on the same worker.
@@ -160,6 +195,7 @@ class SavePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Synchronized
     override fun onDestroy(activity: AppCompatActivity) {
+        editor = null
         if (!worker.isShutdown) {
             worker.execute { clearSave() }
             worker.shutdown()
