@@ -1,5 +1,7 @@
 package com.candlestickers.dev
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.PathMeasure
 import android.graphics.Rect
@@ -10,10 +12,14 @@ import android.os.Bundle
 import android.view.View
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -47,6 +53,51 @@ class MainActivity : TauriActivity() {
       insets.inset(safe.left, safe.top, safe.right, safe.bottom)
     }
     ViewCompat.requestApplyInsets(content)
+  }
+
+  // Asset Library is the editor's only multi-file input. Preserve Tauri's request
+  // code so both pickers return files through the existing WebView callback.
+  @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+  override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+    val uploadingAssets = intent.action == Intent.ACTION_GET_CONTENT &&
+      intent.type == "*/*" && intent.hasCategory(Intent.CATEGORY_OPENABLE) &&
+      intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+    if (!uploadingAssets) {
+      super.startActivityForResult(intent, requestCode, options)
+      return
+    }
+
+    fun cancel() = super.onActivityResult(requestCode, RESULT_CANCELED, null)
+    fun launch(picker: Intent): Boolean = try {
+      super.startActivityForResult(picker, requestCode, options)
+      true
+    } catch (_: ActivityNotFoundException) {
+      false
+    } catch (_: SecurityException) {
+      false
+    }
+    fun browseFiles() {
+      if (!launch(intent)) cancel()
+    }
+
+    if (!PickVisualMedia.isPhotoPickerAvailable(this)) {
+      browseFiles()
+      return
+    }
+
+    MaterialAlertDialogBuilder(this, com.google.android.material.R.style.Theme_Material3_Dark_Dialog_Alert)
+      .setTitle("Add assets")
+      .setItems(arrayOf("Photos & Videos", "Browse Files")) { _, choice ->
+        if (choice == 0) {
+          val request = PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)
+          if (!launch(PickMultipleVisualMedia().createIntent(this, request))) browseFiles()
+        } else {
+          browseFiles()
+        }
+      }
+      .setNegativeButton(android.R.string.cancel) { _, _ -> cancel() }
+      .setOnCancelListener { cancel() }
+      .show()
   }
 
   // Only a single, centered punch hole in the top status bar can wear Flicker.
