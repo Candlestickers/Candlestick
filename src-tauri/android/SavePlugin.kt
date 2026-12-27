@@ -110,13 +110,18 @@ class SavePlugin(private val activity: Activity) : Plugin(activity) {
         }
 
         val resolver = activity.contentResolver
-        val video = save.mime.startsWith("video/")
-        val collection = if (video) MediaStore.Video.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val (collection, directory) = when {
+            save.mime == "image/gif" ->
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_PICTURES + "/Candlestick"
+            save.mime.startsWith("video/") ->
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_MOVIES + "/Candlestick"
+            else -> MediaStore.Downloads.EXTERNAL_CONTENT_URI to Environment.DIRECTORY_DOWNLOADS
+        }
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, save.name)
             put(MediaStore.MediaColumns.MIME_TYPE, save.mime)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, if (video) Environment.DIRECTORY_MOVIES + "/Candlestick" else Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, directory)
         }
         val uri = resolver.insert(collection, values) ?: error("Could not create saved file")
         try {
