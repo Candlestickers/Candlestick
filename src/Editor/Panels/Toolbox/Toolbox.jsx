@@ -260,12 +260,13 @@ class Toolbox extends Component {
   }
 
   renderSmallToolbox = () => {
+    const available = mobileCanvasActions(this.props.project, this.props.previewPlaying);
     return (
       <div className={classNames("tool-box", "tool-box-medium")}>
         <div className="medium-toolbox-row">
           {this.renderToolButtonsMobile()}
-          <ToolboxBreak className={classNames("toolbox-break", "mobile")}/>
-            {this.renderCanvasActionsMobile()}
+          {available.alignment && <ToolboxBreak className="toolbox-break mobile" />}
+          {this.renderCanvasActionsMobile(available)}
         </div>
         <div className="medium-toolbox-row">
           {this.renderColorPickers()}
@@ -351,9 +352,8 @@ class Toolbox extends Component {
     }
   }
 
-  renderCanvasActionsMobile = () => {
-    const { project, previewPlaying, editorActions } = this.props;
-    const available = mobileCanvasActions(project, previewPlaying);
+  renderCanvasActionsMobile = (available) => {
+    const { editorActions } = this.props;
     return (
       <div className="toolbox-actions-right-container">
         <div className="toolbox-actions-right">
@@ -369,9 +369,6 @@ class Toolbox extends Component {
           {available.more && <div id="more-canvas-actions-popover-button">
             {this.renderToolButtonFromAction(editorActions.showMoreCanvasActions)}
           </div>}
-          {available.more && <ToolboxBreak className="mobile" />}
-          {this.renderToolButtonFromAction(editorActions.undo)}
-          {this.renderToolButtonFromAction(editorActions.redo)}
           <CanvasActions {...this.props} available={available} />
         </div>
       </div>

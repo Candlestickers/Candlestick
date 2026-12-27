@@ -6,40 +6,43 @@ import './_deletecopypaste.scss';
 
 var classNames = require('classnames');
 
-export default function DeleteCopyPaste (props) {
+export default function DeleteCopyPaste ({ project, editorActions, previewPlaying }) {
+    if (previewPlaying) return null;
+
+    const { history, selection } = project;
+    // The most recent undo entry is the current state.
+    const canUndo = history.numUndoStates > 1 || project.tools.brush.isInProgress();
+    const canRedo = history.numRedoStates > 0;
+    const hasSelection = selection.numObjects > 0;
+    const isLastLayer = selection.getSelectedObject() instanceof window.Wick.Layer &&
+        project.activeTimeline.layers.length === 1;
+
+    function renderButton({ action, icon, tooltip }, disabled = false) {
+        // Wait for the click so a tap on Delete can't also hit Paste as the row shrinks.
+        return (
+            <ActionButton
+                disabled={disabled}
+                buttonProps={{ disabled, 'aria-label': tooltip }}
+                color="tool"
+                action={action}
+                icon={icon}
+                useClickEvent
+                className="canvas-transform-button canvas-transform-item"
+                buttonClassName="canvas-transform-wick-button"
+                iconClassName={classNames("canvas-transform-icon", { disabled })}
+            />
+        );
+    }
 
     return (
-      <div className="delete-copy-paste-widget">
-        {!props.previewPlaying && 
-        <div className='delete-copy-paste-container'>
-            <ActionButton
-                disabled={props.selectionEmpty}
-                color="tool"
-                action={props.editorActions.delete.action}
-                icon="delete"
-                className={classNames("canvas-transform-button", "canvas-transform-item")}
-                buttonClassName={"canvas-transform-wick-button"}
-                iconClassName={classNames("canvas-transform-icon", props.selectionEmpty && "disabled")}
-            />
-            <ActionButton
-                disabled={props.selectionEmpty}
-                color="tool"
-                action={props.editorActions.copy.action}
-                icon="copy"
-                className={classNames("canvas-transform-button", "canvas-transform-item")}
-                buttonClassName={"canvas-transform-wick-button"}
-                iconClassName={classNames("canvas-transform-icon", props.selectionEmpty && "disabled")}
-            />
-            <ActionButton
-                color="tool"
-                action={props.editorActions.paste.action}
-                icon="paste"
-                useClickEvent={true}
-                className={classNames("canvas-transform-button", "canvas-transform-item")}
-                buttonClassName={"canvas-transform-wick-button"}
-                iconClassName="canvas-transform-icon"
-            />
-        </div>}
-      </div>
+        <div className="delete-copy-paste-widget">
+            <div className="delete-copy-paste-container">
+                {renderButton(editorActions.undo, !canUndo)}
+                {renderButton(editorActions.redo, !canRedo)}
+                {hasSelection && !isLastLayer && renderButton(editorActions.delete)}
+                {hasSelection && renderButton(editorActions.copy)}
+                {project.activeTool.name === 'cursor' && renderButton(editorActions.paste)}
+            </div>
+        </div>
     );
 }
