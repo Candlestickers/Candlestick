@@ -270,6 +270,27 @@ Wick.Project = class extends Wick.Base {
         return 'Project';
     }
 
+    // Tool changes alone shouldn't make a new project appear in recovery.
+    get isBlank() {
+        const blank = Wick._originals.Project;
+        if (this.name !== blank.name || this.width !== blank.width || this.height !== blank.height ||
+            this.framerate !== blank.framerate || this.backgroundColor.rgba !== blank.backgroundColor.rgba ||
+            this.getChildren().some(child => child instanceof Wick.Asset)) return false;
+
+        const root = this.root;
+        const layers = root.timeline.layers;
+        if (root.hasContentfulScripts || root.identifier !== blank.root.identifier || layers.length !== 1) return false;
+
+        const layer = layers[0];
+        const frames = layer.frames;
+        if (layer.name !== blank.root.timeline.layers[0].name || layer.locked || layer.hidden ||
+            layer.opacity !== 1 || frames.length !== 1) return false;
+
+        const frame = frames[0];
+        return frame.start === 1 && frame.end === 1 && !frame.identifier && !frame.name &&
+            !frame.sound && !frame.hasContentfulScripts && frame.getChildren().length === 0;
+    }
+
     /**
      * Assign a function to be called when a user error happens (not script
      * errors - errors such as drawing tool errors, invalid selection props, etc)

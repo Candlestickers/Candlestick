@@ -1913,6 +1913,7 @@ class EditorCore extends Component {
         if (!this.project) return;
         if (this.state.previewPlaying) return;
         if (this.state.activeModalName !== null) return;
+        if (this.project.isBlank) return;
 
         window.Wick.AutoSave.save(this.project, error => {
             if (!error) callback();
