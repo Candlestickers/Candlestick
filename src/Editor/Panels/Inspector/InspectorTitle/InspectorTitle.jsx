@@ -35,6 +35,7 @@ class InspectorTitle extends Component {
       <div className="inspector-title">
         <div className="inspector-title-name">{window.project.playing?"Console logs":"Inspector"}</div>
         {this.props.type && this.props.title && this.renderSelectionType()}
+        {this.props.children}
       </div>
     )
   }

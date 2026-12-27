@@ -1441,10 +1441,12 @@ class Inspector extends Component {
 
     let selectionType = this.props.getSelectionType();
     if (this.props.activeTool === 'brush') {
+      const { savedBrushes, selectedBrushIndex } = this.state;
+      const brushTitle = savedBrushes[selectedBrushIndex]?.name || 'Brush Sets';
       return (
         <div className="docked-pane inspector" aria-label="Inspector Panel">
           <div className="inspector-title-container">
-            <InspectorTitle type="brush" title={(() => { const { savedBrushes, selectedBrushIndex } = this.state; return (selectedBrushIndex !== null && savedBrushes[selectedBrushIndex]?.name) || 'Brush Sets'; })()} />
+            <InspectorTitle type="brush" title={brushTitle}>{this.props.titleActions}</InspectorTitle>
           </div>
           <div className="inspector-body">
             <InspectorBrush

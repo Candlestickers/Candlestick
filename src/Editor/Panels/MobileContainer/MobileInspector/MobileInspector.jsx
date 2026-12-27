@@ -33,6 +33,7 @@ import InspectorImagePreview from '../../Inspector/InspectorPreview/InspectorPre
 import InspectorSoundPreview from '../../Inspector/InspectorPreview/InspectorPreviewTypes/InspectorSoundPreview';
 import MobileInspectorCheckbox from './MobileInspectorRow/MobileInspectorRowTypes/MobileInspectorCheckbox';
 import MobileInspectorColor from './MobileInspectorRow/MobileInspectorRowTypes/MobileInspectorColor';
+import MobileInspectorColors from './MobileInspectorColors';
 
 import MobileInspectorTabbedInterface from './MobileInpsectorTabbedInterface/MobileInspectorTabbedInterface';
 
@@ -924,6 +925,10 @@ class MobileInspector extends Component {
     let selectionType = this.props.getSelectionType();
     if (!Object.keys(this.inspectorTabs).includes(selectionType)) selectionType = "unknown";
 
+    // Multi-path selections can include text and raster images.
+    const showColors = this.props.activeTool === 'cursor' && (selectionType === 'path' ||
+      (selectionType === 'multipath' && this.props.project.selection.getSelectedObjects().every(obj => obj.pathType === 'path')));
+
     let tabNames = this.inspectorTabs[selectionType].concat([]);
     let tabs = tabNames.filter(ele => ele !== 'name' && ele !== 'identifier').map(name => this.tabsOptions[name]);
 
@@ -941,6 +946,7 @@ class MobileInspector extends Component {
           {this.inspectorTitles[selectionType]}
 
           {tabNames.includes('identifier') ? this.renderIdentifier() : tabNames.includes('name') ? this.renderName() : undefined}
+          {showColors && <MobileInspectorColors {...this.props} editSelection onChangeIntermediate={this.setSelectionAttributeIntermediate} />}
         </div>
         {selectionType === "unknown" && <div className='mobile-inspector-unknown-selection'>Unknown Selection</div>}
         
