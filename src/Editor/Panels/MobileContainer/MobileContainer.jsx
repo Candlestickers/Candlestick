@@ -68,6 +68,11 @@ class MobileContainer extends Component {
         // Prefer Brush, then Inspector, when multiple panels appear together.
         const addedTab = ['brush', 'inspector', 'code'].find(tab =>
             availableTabs.includes(tab) && !state.availableTabs.includes(tab));
+        // dont interrupt selections that occue in timeline
+        if (state.selectedTab === 'timeline' && (addedTab === 'inspector' || addedTab === 'code') &&
+            props.project.selection.location === 'Timeline') {
+            return { availableTabs };
+        }
         const selectedTab = addedTab || (availableTabs.includes(state.selectedTab)
             ? state.selectedTab : 'timeline');
         if (availableTabs.join() !== state.availableTabs.join() || selectedTab !== state.selectedTab) {
