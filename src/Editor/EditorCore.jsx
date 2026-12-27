@@ -2498,11 +2498,11 @@ class EditorCore extends Component {
     }
 
     handleWickFileLoad = async (e) => {
-        var file = e.target.files[0];
-        if (!file) {
-            console.warn('handleWickFileLoad: no files recieved');
-            return;
-        }
+        const file = e.target.files[0];
+        if (!file) return;
+
+        // Keep the File, but clear the picker so choosing it again fires change.
+        if (e.target.type === 'file') e.target.value = '';
 
         // if file is a PDF, handle differently
         if (file.type === 'application/pdf') {
@@ -2565,7 +2565,6 @@ class EditorCore extends Component {
 
         if (this._openingVideo) return;
         const fps = this.promptForVideoFPS(file);
-        if (e.target.type === 'file') e.target.value = '';
         if (fps === null) return;
 
         const original = this.project;
