@@ -27,6 +27,8 @@ import MP4ImportPure from './import/MP4Import_Pure';
 import AudioExport from './export/AudioExport';
 import { importPDFAsSequence } from "./import/PDFImport"
 
+const AUTOSAVE_INTERVAL_MS = 15000;
+
 class EditorCore extends Component {
 
     /**
@@ -56,7 +58,7 @@ class EditorCore extends Component {
             // See: https://github.com/reactstrap/reactstrap/issues/894
             this.toggleBrushModes(false);
 
-            this.projectDidChange({ actionName: "Set Active Tool: " + newTool });
+            this.projectDidChange({ skipAutosave: true, actionName: "Set Active Tool: " + newTool });
         }
     }
 
@@ -73,7 +75,7 @@ class EditorCore extends Component {
      */
     activateLastTool = () => {
         this.project.activeTool = this.lastUsedTool;
-        this.projectDidChange({ actionName: "Activate Last Tool" });
+        this.projectDidChange({ skipAutosave: true, actionName: "Activate Last Tool" });
     }
 
     /**
@@ -107,7 +109,7 @@ class EditorCore extends Component {
      */
     recenterCanvas = () => {
         this.project.recenter();
-        this.projectDidChange({ skipHistory: true, actionName: "recenterCanvas" });
+        this.projectDidChange({ skipHistory: true, skipAutosave: true, actionName: "recenterCanvas" });
     }
 
     /**
@@ -140,7 +142,7 @@ class EditorCore extends Component {
      */
     setToolSetting = (name, value) => {
         this.project.toolSettings.setSetting(name, value);
-        this.projectDidChange({ actionName: "Change Tool Setting " + name + ":" + value });
+        this.projectDidChange({ skipAutosave: true, actionName: "Change Tool Setting " + name + ":" + value });
     }
 
     /**
@@ -1738,9 +1740,12 @@ class EditorCore extends Component {
      * Sets up a new project in the editor. This operation will remove the
      * history, selection, and all other ability to retrieve your project.
      * @param {Wick.Project} project - the project to load.
+     * @param {boolean} [options.recovered] - whether the project came from autosave.
      */
-    setupNewProject = (project) => {
-        // if (!project) return;
+    setupNewProject = (project, { recovered = false } = {}) => {
+        this.flushAutosave();
+        this._autosavePending = false;
+        this._lastAutosave = 0;
         this.resetEditorForLoad();
         this.project = project || new window.Wick.Project();
         this.project.selection.clear();
@@ -1748,7 +1753,8 @@ class EditorCore extends Component {
         // Attach error handling messages
         this.attachErrorHandlers();
 
-        this.projectDidChange({ actionName: "Setup New Project" });
+        // Loading recovery data should not rotate its backup out of storage.
+        this.projectDidChange({ actionName: "Setup New Project", skipAutosave: recovered });
         this.hideWaitOverlay();
 
         this.project.prepareProjectForEditor();
@@ -1891,32 +1897,49 @@ class EditorCore extends Component {
     }
 
     /**
-     * Attempts to autosave if enough time has passed since the last autosave.
+     * Save the first edit immediately, then coalesce edits until the next deadline.
      */
     requestAutosave = () => {
-        let now = Date.now();
-        let last = this._lastAutosave;
-        let timeSince = now - last;
+        this._autosavePending = true;
+        if (this._autosaveTimer != null) return;
 
-        // Only autosave every 15 seconds.
-        if (timeSince > 15000) {
-            this.autoSaveProject(() => {
-                this._lastAutosave = Date.now();
-            });
+        const delay = this._lastAutosave + AUTOSAVE_INTERVAL_MS - Date.now();
+        if (delay > 0 && !document.hidden) {
+            this._autosaveTimer = setTimeout(this.flushAutosave, delay);
+        } else {
+            this.flushAutosave();
         }
     }
 
+    flushAutosave = () => {
+        clearTimeout(this._autosaveTimer);
+        this._autosaveTimer = null;
+        if (this._autosavePending) this.autoSaveProject();
+    }
+
+    onVisibilityChange = () => {
+        if (document.hidden) this.flushAutosave();
+    }
+
     /**
-     * Save the current project in localstorage
+     * Save the current project to recovery storage.
      */
     autoSaveProject = (callback) => {
-        if (!this.project) return;
-        if (this.state.previewPlaying) return;
+        const project = this.project;
+        if (!project || this.state.previewPlaying || project.isPublished) return;
         if (this.state.activeModalName !== null) return;
-        if (this.project.isBlank) return;
 
-        window.Wick.AutoSave.save(this.project, error => {
-            if (!error) callback();
+        this._autosavePending = false;
+        if (project.isBlank) return;
+
+        // The engine snapshots synchronously and queues the storage writes.
+        this._lastAutosave = Date.now();
+        window.Wick.AutoSave.save(project, error => {
+            if (error && this.project === project) {
+                this._autosavePending = true;
+                this._lastAutosave = 0;
+            }
+            if (!error && callback) callback();
         });
     }
 
@@ -1932,7 +1955,7 @@ class EditorCore extends Component {
                 this.showWaitOverlay();
                 window.Wick.AutoSave.load(autosaveList[0].uuid, project => {
                     if (project) {
-                        this.setupNewProject(project);
+                        this.setupNewProject(project, { recovered: true });
                     } else {
                         this.toast('Could not recover the autosaved project.', 'error');
                     }
@@ -2004,6 +2027,7 @@ class EditorCore extends Component {
             this.toggleOnionSkin();
         }
 
+        if (!this.state.previewPlaying) this.flushAutosave();
         this.setState({
             previewPlaying: !this.state.previewPlaying,
             showCodeErrors: false,

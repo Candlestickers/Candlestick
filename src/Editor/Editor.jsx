@@ -226,8 +226,10 @@ class Editor extends EditorCore {
         // Set up error.
         this.error = null;
 
-        // Last Autosave
+        // Autosave scheduling
         this._lastAutosave = 0;
+        this._autosavePending = false;
+        this._autosaveTimer = null;
 
         // Create interfaces.
         this.fontInfoInterface = new FontInfoInterface(this);
@@ -361,6 +363,8 @@ class Editor extends EditorCore {
 
     componentDidMount = () => {
         console.log("Project Mounted");
+        document.addEventListener('visibilitychange', this.onVisibilityChange);
+        window.addEventListener('pagehide', this.flushAutosave);
         this.hidePreloader();
         this.onWindowResize();
         // onWindowResize() call above. second resize after a short delay to lets WebKit complete its paint before we recalculate panel sizes
@@ -423,12 +427,19 @@ class Editor extends EditorCore {
 
     // apparently need this for cleanup -H.A.
     componentWillUnmount = () => {
+        document.removeEventListener('visibilitychange', this.onVisibilityChange);
+        window.removeEventListener('pagehide', this.flushAutosave);
+        this.flushAutosave();
         document.removeEventListener('mousemove', this._mouseMoveHandler);
         document.removeEventListener('paste', this._pasteHandler);
         window.removeEventListener('resize', this.resizeProps.onWindowResize);
     }
 
     componentDidUpdate = (prevProps, prevState) => {
+        if (prevState.activeModalName && !this.state.activeModalName && this._autosavePending) {
+            this.requestAutosave();
+        }
+
         if (this.state.previewPlaying && !prevState.previewPlaying) {
             this.project.view.canvas.focus();
             this.project.play({
@@ -723,6 +734,7 @@ class Editor extends EditorCore {
      * @param  {string} name name of the modal to open.
      */
     openModal = (name) => {
+        if (name) this.flushAutosave();
         this.setState({
             activeModalName: name,
         });
@@ -885,6 +897,7 @@ class Editor extends EditorCore {
      * Signals to React that the "live" project changed, so that all components
      * displaying info about the project will render.
      * @param {boolean} skipHistory - If set to true, the current state will not be pushed to the history.
+     * @param {boolean} skipAutosave - Skip changes that don't alter the saved project.
      * @param {string} actionName - Name of the action committed, to save to the history stack.
      * @param {boolean} skipReactRender - If set to true, will not force react to rerender. Use sparingly.
      */
@@ -894,7 +907,7 @@ class Editor extends EditorCore {
         if (!options.actionName) { options.name = "Unknown Action" };
 
         // Request an autosave, so a save will happen sometime later.
-        this.requestAutosave();
+        if (!options.skipAutosave) this.requestAutosave();
 
         // Save state to history if needed
         if (!options.skipHistory) {
@@ -985,6 +998,7 @@ class Editor extends EditorCore {
      * acceptText {string}, cancelText {string}, title {string}.
      */
     openWarningModal = (args) => {
+        this.flushAutosave();
         let modalInfo = {
             description: args.description || "No Description",
             title: args.title || "Title",
