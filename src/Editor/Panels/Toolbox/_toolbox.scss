@@ -104,25 +104,27 @@ $toolbox-max-button-size: 30px;
   overscroll-behavior: contain;
 }
 
-// Cursor has no tool settings, so its actions can use the second row on phones.
-@media (max-width: 420px) {
-  .mobile-path-selection {
-    position: relative;
+// Fit actions beside Fill and Stroke by shrinking the gaps before the buttons.
+.mobile-path-selection .medium-toolbox-row:first-child {
+  .tool-collection-container,
+  .toolbox-actions-right-container,
+  .toolbox-actions-right {
+    min-width: 0;
 
-    .toolbox-break.mobile {
-      display: none;
+    > div {
+      min-width: 0;
     }
+  }
 
-    .toolbox-actions-right-container {
-      position: absolute;
-      bottom: 0;
-      right: 4px;
-      height: 50%;
-    }
+  .toolbox-item.mobile {
+    margin-left: 0;
+    width: $toolbox-max-button-size + $tool-button-margin;
+    max-width: 100%;
+  }
 
-    .mobile-tool-colors {
-      margin-left: auto;
-    }
+  .tool-button-select-container {
+    margin-left: auto;
+    max-width: 100%;
   }
 }
 
@@ -135,6 +137,11 @@ $toolbox-max-button-size: 30px;
 
     .toolbox-break.mobile {
       margin: 0 1px;
+    }
+
+    .mobile-tool-colors {
+      padding: 0 1px;
+      gap: 4px;
     }
   }
 }
