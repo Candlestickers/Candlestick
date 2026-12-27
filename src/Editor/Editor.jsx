@@ -1228,6 +1228,7 @@ class Editor extends EditorCore {
                                         <DockedPanel showOverlay={this.state.previewPlaying}>
                                             <Toolbox
                                                 project={this.project}
+                                                setSelectionAttribute={this.setSelectionAttribute}
                                                 getActiveToolName={() => this.getActiveTool().name}
                                                 activeToolName={this.getActiveTool().name}
                                                 setActiveTool={this.setActiveTool}

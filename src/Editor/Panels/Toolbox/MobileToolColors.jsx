@@ -1,18 +1,22 @@
 import React from 'react';
 import ColorPicker from 'Editor/Util/ColorPicker/ColorPicker';
 
-export default function MobileInspectorColors({
-  project, getToolSetting, setToolSetting, setSelectionAttribute, onChangeIntermediate,
+export default function MobileToolColors({
+  project, getToolSetting, setToolSetting, setSelectionAttribute,
   colorPickerType, changeColorPickerType, updateLastColors, lastColorsUsed, editSelection,
 }) {
   return (
-    <div className="mobile-inspector-colors">
+    <div className="mobile-tool-colors">
       {['fill', 'stroke'].map(type => {
         const attribute = type + 'Color';
         const colorProps = editSelection ? {
           color: project.selection[attribute],
           onChangeComplete: color => setSelectionAttribute(attribute, color),
-          onChangeIntermediate: color => onChangeIntermediate(attribute, color),
+          onChangeIntermediate: color => {
+            project.selection[attribute] = color;
+            project.view.render();
+            project.guiElement.draw();
+          },
           enableGradient: true,
           getSelection: () => project.selection,
           renderSelection: () => project.view.render(),
@@ -25,11 +29,11 @@ export default function MobileInspectorColors({
         return (
           <ColorPicker
             key={type}
-            id={`mobile-inspector-header-${type}-color`}
-            popoverClassName="mobile-inspector-color-popover"
+            id={`tool-box-${type}-color`}
+            popoverClassName="mobile-tool-color-popover"
             aria-label={type === 'stroke' ? 'Stroke color' : 'Fill color'}
             stroke={type === 'stroke'}
-            placement="top-end"
+            placement="bottom-end"
             colorPickerType={colorPickerType}
             changeColorPickerType={changeColorPickerType}
             updateLastColors={updateLastColors}

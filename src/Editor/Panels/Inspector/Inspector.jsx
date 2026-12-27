@@ -1446,7 +1446,7 @@ class Inspector extends Component {
       return (
         <div className="docked-pane inspector" aria-label="Inspector Panel">
           <div className="inspector-title-container">
-            <InspectorTitle type="brush" title={brushTitle}>{this.props.titleActions}</InspectorTitle>
+            <InspectorTitle type="brush" title={brushTitle} />
           </div>
           <div className="inspector-body">
             <InspectorBrush

@@ -85,6 +85,47 @@ $toolbox-max-button-size: 30px;
   margin-right: 0;
 }
 
+.mobile-tool-colors {
+  display: flex;
+  gap: 6px;
+  padding: 0 3px;
+
+  .btn-color-picker {
+    width: $toolbox-max-button-size * .85;
+    height: $toolbox-max-button-size * .85;
+    border-radius: 50%;
+  }
+}
+
+.mobile-tool-color-popover {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+// Cursor has no tool settings, so its actions can use the second row on phones.
+@media (max-width: 420px) {
+  .mobile-path-selection {
+    position: relative;
+
+    .toolbox-break.mobile {
+      display: none;
+    }
+
+    .toolbox-actions-right-container {
+      position: absolute;
+      bottom: 0;
+      right: 4px;
+      height: 50%;
+    }
+
+    .mobile-tool-colors {
+      margin-left: auto;
+    }
+  }
+}
+
 // Keep the six tools and all four selection actions visible on narrow phones.
 @media (max-width: 355px) {
   .medium-toolbox-row:first-child {

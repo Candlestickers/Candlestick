@@ -27,7 +27,6 @@ import InspectorShapes, { shapeTools } from '../Inspector/InspectorShapes';
 import brushIcon from 'resources/toolbar-icons/brush.svg';
 import shapesIcon from 'resources/toolbar-icons/shapes.svg';
 import MobileInspector, { inspectorTabs } from './MobileInspector/MobileInspector'
-import MobileInspectorColors from './MobileInspector/MobileInspectorColors';
 import MobileAssetLibrary from './MobileAssetLibrary/MobileAssetLibrary';
 //import AssetLibrary from '../AssetLibrary/AssetLibrary';
 import InspectorScriptWindow from '../Inspector/InspectorScriptWindow/InspectorScriptWindow'
@@ -116,7 +115,6 @@ class MobileContainer extends Component {
         return(
             <Fragment>
                 <MobileInspector 
-                    activeTool={props.activeTool}
                     getToolSetting={props.getToolSetting}
                     setToolSetting={props.setToolSetting}
                     getSelectionType={props.getSelectionType}
@@ -180,15 +178,13 @@ class MobileContainer extends Component {
     }
 
     render() {
-        const toolColors = <MobileInspectorColors {...this.props} />;
         const panels = {
             timeline: { icon: timelineIcon, iconActive: timelineIconActive, iconAlt: 'timeline icon', render: () => this.renderTimeline(this.props) },
             inspector: { icon: inspectorIcon, iconActive: inspectorIconActive, iconAlt: 'inspector icon', render: () => this.renderInpector(this.props) },
             code: { icon: codeIcon, iconActive: codeIconActive, iconAlt: 'code editor icon', render: () => this.renderCode(this.props) },
-            brush: { icon: brushIcon, iconActive: brushIcon, iconAlt: 'brush settings', render: () =>
-                <div className="mobile-brush-panel"><Inspector {...this.props} activeTool="brush" titleActions={toolColors} /></div> },
+            brush: { icon: brushIcon, iconActive: brushIcon, iconAlt: 'brush settings', render: () => <div className="mobile-brush-panel"><Inspector {...this.props} activeTool="brush" /></div> },
             shapes: { icon: shapesIcon, iconActive: shapesIcon, iconAlt: 'shapes', render: () =>
-                <InspectorShapes activeTool={this.props.activeTool} setActiveTool={this.props.setActiveTool} titleActions={toolColors} /> },
+                <InspectorShapes activeTool={this.props.activeTool} setActiveTool={this.props.setActiveTool} /> },
             asset: { icon: assetIcon, iconActive: assetIconActive, iconAlt: 'asset library icon', render: () => this.renderAsset(this.props) },
         };
         return (

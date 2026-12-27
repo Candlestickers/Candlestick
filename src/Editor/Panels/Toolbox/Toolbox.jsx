@@ -26,10 +26,13 @@ import ToolboxBreak from './ToolboxBreak/ToolboxBreak';
 import ToolButton from './ToolButton/ToolButton';
 import ToolSettings from './ToolSettings/ToolSettings';
 import CanvasActions from './CanvasActions/CanvasActions';
+import MobileToolColors from './MobileToolColors';
 import { shapeTools } from '../Inspector/InspectorShapes';
 import PopupMenu from 'Editor/Util/PopupMenu/PopupMenu';
 
 var classNames = require('classnames');
+
+const mobileColorTools = ['brush', 'pencil', ...shapeTools, 'text', 'fillbucket'];
 
 function mobileCanvasActions(project, previewPlaying) {
   const selected = previewPlaying ? [] : project.selection.getSelectedObjects('Canvas');
@@ -45,10 +48,10 @@ function mobileCanvasActions(project, previewPlaying) {
     if (backward && forward) break;
   }
 
-  // account for text and images (cannot perform boolean operations)
-  const boolean = selected.length > 1 && !!project.activeFrame &&
-    selected.every(object => object.view.item instanceof window.paper.PathItem);
-  return { alignment: true, layers: backward || forward, backward, forward, boolean, more: true };
+  // Text and images are also Wick paths, but aren't editable vector shapes.
+  const pathsOnly = selected.every(object => object.view.item instanceof window.paper.PathItem);
+  const boolean = selected.length > 1 && !!project.activeFrame && pathsOnly;
+  return { alignment: true, layers: backward || forward, backward, forward, boolean, more: true, pathsOnly };
 }
 
 class Toolbox extends Component {
@@ -274,17 +277,19 @@ class Toolbox extends Component {
   }
 
   renderSmallToolbox = () => {
-    const available = mobileCanvasActions(this.props.project, this.props.previewPlaying);
+    const { project, previewPlaying, activeToolName } = this.props;
+    const available = mobileCanvasActions(project, previewPlaying);
+    const editSelection = activeToolName === 'cursor' && available.pathsOnly;
+    const showColors = editSelection || (!previewPlaying && mobileColorTools.includes(activeToolName));
     return (
-      <div className={classNames("tool-box", "tool-box-medium")}>
+      <div className={classNames("tool-box", "tool-box-medium", { "mobile-path-selection": editSelection })}>
         <div className="medium-toolbox-row">
           {this.renderToolButtonsMobile()}
           {available.alignment && <ToolboxBreak className="toolbox-break mobile" />}
           {this.renderCanvasActionsMobile(available)}
+          {showColors && <MobileToolColors key={activeToolName} {...this.props} editSelection={editSelection} />}
         </div>
         <div className="medium-toolbox-row">
-          {this.renderColorPickers()}
-          <ToolboxBreak className={classNames("toolbox-break", "mobile")}/>
           <ToolSettings renderSize={this.props.renderSize}
             isMobile={true}
             activeTool={this.props.activeToolName}
