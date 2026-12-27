@@ -3,14 +3,38 @@ import { invoke } from '@tauri-apps/api/core';
 const isAndroid = () =>
   !!window.__TAURI_INTERNALS__ && /Android/i.test(navigator.userAgent);
 
-// Convert a Blob to a base64 string (without the data-URL prefix).
+// Keep each base64 message below the native plugin's 350,000 character limit.
+const CHUNK_SIZE = 256 * 1024;
+
+// Android uses these MIME types to keep " (1)" before the extension on repeat saves.
+const androidMimeTypes = {
+  '.wick': 'application/octet-stream',
+  '.wickobj': 'application/octet-stream',
+  '.wav': 'audio/x-wav',
+};
+
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result.split(',')[1]);
-    reader.onerror = reject;
+    reader.onerror = () => reject(reader.error);
+    reader.onabort = () => reject(new Error('File read cancelled'));
     reader.readAsDataURL(blob);
   });
+}
+
+async function saveAndroidFile(file, filename, mimeType) {
+  const { id } = await invoke('plugin:save|beginSave', { filename, mimeType, size: file.size });
+  try {
+    for (let offset = 0; offset < file.size; offset += CHUNK_SIZE) {
+      const data = await blobToBase64(file.slice(offset, offset + CHUNK_SIZE));
+      await invoke('plugin:save|appendSave', { id, offset, data });
+    }
+    return await invoke('plugin:save|finishSave', { id });
+  } catch (error) {
+    await invoke('plugin:save|cancelSave', { id }).catch(console.error);
+    throw error;
+  }
 }
 
 export function initAndroidPlatform() {
@@ -25,22 +49,18 @@ export function initAndroidPlatform() {
   // Marker class so CSS can scope Android-only rules without affecting web/desktop
   document.documentElement.classList.add('android-app');
 
-  // Save via the native SavePlugin which writes to the public Downloads folder
-  // using Android's MediaStore API (API 29+) or Environment.DIRECTORY_DOWNLOADS
-  // (API < 29). tauri-plugin-fs's BaseDirectory.Download maps to app-scoped
-  // external storage on Android, which is NOT visible in the Files app — hence
-  // the custom Kotlin plugin.
+  // Use shared storage on Android 10+ and the system save picker on older devices.
   window.saveFileFromWick = async (file, name, extension, successCallback, failureCallback) => {
     try {
-      const filename = name + extension;
-      const mimeType = file.type || 'application/octet-stream';
-      const data = await blobToBase64(file);
-      await invoke('plugin:save|saveToDownloads', { filename, mimeType, data });
-      successCallback && successCallback();
+      const mimeType = androidMimeTypes[extension] || file.type || 'application/octet-stream';
+      await saveAndroidFile(file, name + extension, mimeType);
     } catch (e) {
+      if (!failureCallback) throw e;
       console.error('Android save failed:', e);
-      failureCallback && failureCallback(e);
+      failureCallback(e);
+      return;
     }
+    successCallback?.();
   };
 
   window.wickEditorFileSystemType = 'local';

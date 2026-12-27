@@ -1310,6 +1310,7 @@ class EditorCore extends Component {
             }
 
             let success = () => {
+                this.hideWaitOverlay();
                 this.updateToast(toastID, {
                     type: 'success',
                     text: "Successfully saved .wick file."
@@ -1317,6 +1318,7 @@ class EditorCore extends Component {
             }
 
             let fail = () => {
+                this.hideWaitOverlay();
                 this.updateToast(toastID, {
                     type: 'error',
                     text: "Error saving .wick file. Please try again."
@@ -1325,8 +1327,21 @@ class EditorCore extends Component {
 
             file = new Blob([file], { type: 'application/wick' });
             window.saveFileFromWick(file, this.project.name, '.wick', success, fail);
+        });
+    }
 
-            this.hideWaitOverlay();
+    // Rendering can finish well before Android publishes the file.
+    saveRenderedFile = (file, name, extension, toastID, label) => {
+        this.setState({ renderProgress: 99, renderStatusMessage: 'Saving ' + label + '…' });
+        window.saveFileFromWick(file, name, extension, () => {
+            const message = 'Successfully saved ' + label + '.';
+            this.setState({ exporting: false, renderProgress: 100, renderStatusMessage: message });
+            this.updateToast(toastID, { type: 'success', text: message });
+        }, () => {
+            const message = 'Could not save ' + label + '. Please try again.';
+            this.setState({ exporting: false, renderProgress: 0, renderStatusMessage: message });
+            if (this.state.activeModalName === 'ExportMedia') this.closeActiveModal();
+            this.updateToast(toastID, { type: 'error', text: message });
         });
     }
 
@@ -1357,35 +1372,11 @@ class EditorCore extends Component {
             console.error("Gif Render had an error with message: ", message);
         }
 
-        let onFinish = (gifBlob) => {
-
-            let success = () => {
-                this.updateToast(toastID, {
-                    type: 'success',
-                    text: "Successfully saved .gif file."
-                });
-            }
-
-            let fail = () => {
-                this.updateToast(toastID, {
-                    type: 'error',
-                    text: "Error saving .gif file. Please try again."
-                });
-            }
-
-            window.saveFileFromWick(gifBlob, outputName, '.gif', success, fail);
-
-            this.setState({
-                renderStatusMessage: 'Finished creating GIF.',
-                renderProgress: 100
-            });
-        }
-
         GIFExport.createAnimatedGIFFromProject({
             width: args.width,
             height: args.height,
             project: this.project,
-            onFinish: onFinish,
+            onFinish: blob => this.saveRenderedFile(blob, outputName, '.gif', toastID, 'GIF'),
             onError: onError,
             onProgress: onProgress,
         });
@@ -1465,21 +1456,7 @@ class EditorCore extends Component {
 
                 const pdfBlob = _pdf_buildFromJpegDataUrls(jpegDataUrls, pageW, pageH, Math.round(pageW / 2), Math.round(pageH / 2));
 
-                const success = () => {
-                    this.updateToast(toastID, { type: 'success', text: "Successfully saved .pdf file." });
-                };
-
-                const fail = () => {
-                    this.updateToast(toastID, { type: 'error', text: "Error saving .pdf file. Please try again." });
-                };
-
-                window.saveFileFromWick(pdfBlob, this.project.name, '.pdf', success, fail);
-
-                this.setState({
-                    renderStatusMessage: 'Finished creating PDF.',
-                    renderProgress: 100,
-                    exporting: false,
-                });
+                this.saveRenderedFile(pdfBlob, this.project.name, '.pdf', toastID, 'PDF');
             } catch (e) {
                 console.error(e);
                 finishFail("Error creating PDF. Check console for details.");
@@ -1513,7 +1490,7 @@ class EditorCore extends Component {
 
         let onProgress = (completed, maxFrames) => {
             let message = "Rendered " + completed + "/" + maxFrames + " frames";
-            let percentage = 10 + (90 * (completed / maxFrames));
+            let percentage = 10 + (85 * (completed / maxFrames));
             this.setState({
                 renderStatusMessage: message,
                 renderProgress: percentage,
@@ -1522,29 +1499,6 @@ class EditorCore extends Component {
 
         let onError = (message) => {
             console.error("Image Render had an error with message: ", message);
-        }
-
-        let onFinish = (sequenceBlobZip) => {
-
-            let success = () => {
-                this.updateToast(toastID, {
-                    type: 'success',
-                    text: "Successfully saved image sequence."
-                });
-            }
-
-            let fail = () => {
-                this.updateToast(toastID, {
-                    type: 'error',
-                    text: "Error saving image sequence. Please try again."
-                });
-            }
-
-            window.saveFileFromWick(sequenceBlobZip, this.project.name + '_imageSequence', '.zip', success, fail);
-
-            this.setState({
-                exporting: false,
-            })
         }
 
         window.Wick.ImageSequence.toPNGSequence({
@@ -1558,7 +1512,7 @@ class EditorCore extends Component {
             },
             onFinish: (file) => {
                 this.hideWaitOverlay();
-                onFinish(file);
+                this.saveRenderedFile(file, this.project.name + '_imageSequence', '.zip', toastID, 'image sequence');
             },
         });
     }
@@ -1642,33 +1596,10 @@ class EditorCore extends Component {
             console.error("SVG builder had an error with message: ", message);
         }
 
-        let onFinish = (file) => {
-
-
-            let success = () => {
-                this.updateToast(toastID, {
-                    type: 'success',
-                    text: "Successfully saved .svg file."
-                });
-            }
-
-            let fail = () => {
-                this.updateToast(toastID, {
-                    type: 'error',
-                    text: "Error saving .svg file. Please try again."
-                });
-            }
-
-            window.saveFileFromWick(file, this.project.name, '.svg', success, fail);
-
-            this.hideWaitOverlay();
-        }
-
-        // this.showWaitOverlay('Rendering video...');
         window.Wick.SVGFile.toSVGFile(this.project.activeTimeline,
             onError, file => {
                 this.hideWaitOverlay();
-                onFinish(file);
+                this.saveRenderedFile(file, this.project.name, '.svg', toastID, 'SVG');
             });
     }
 
@@ -1733,8 +1664,14 @@ class EditorCore extends Component {
         AudioExport.generateAudioFile({
             project: this.project,
         }).then((result) => {
-            window.saveFileFromWick(new Blob([result]), 'audiotrack', '.wav');
-        });
+            if (!result || !result.length) {
+                this.toast('There is no audio to export.', 'warning');
+                return;
+            }
+            window.saveFileFromWick(new Blob([result], { type: 'audio/wav' }), 'audiotrack', '.wav',
+                () => this.toast('Successfully saved .wav file.', 'success'),
+                () => this.toast('Error saving .wav file.', 'error'));
+        }).catch(() => this.toast('Could not create the audio track.', 'error'));
     }
 
     /**
@@ -2489,7 +2426,9 @@ class EditorCore extends Component {
         if (!(clip instanceof window.Wick.Clip)) return;
 
         window.Wick.WickObjectFile.toWickObjectFile(clip, 'blob', file => {
-            window.saveFileFromWick(file, (clip.identifier || 'object'), '.wickobj');
+            window.saveFileFromWick(file, (clip.identifier || 'object'), '.wickobj',
+                () => this.toast('Successfully saved .wickobj file.', 'success'),
+                () => this.toast('Error saving .wickobj file.', 'error'));
         });
     }
 

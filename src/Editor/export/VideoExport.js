@@ -186,26 +186,10 @@ class VideoExport {
     if (!data || data.byteLength === 0) throw new Error('ffmpeg produced an empty output file')
     let blob = new Blob([data], { type: 'video/mp4' })
 
-    if (isAndroid() && window.__TAURI__) {
-      // On Android, save via the native SavePlugin so the video lands in the
-      // device gallery (MediaStore.Video) rather than the invisible Downloads folder.
-      const invoke = (window.__TAURI__.tauri && window.__TAURI__.tauri.invoke) || window.__TAURI__.invoke
-      const base64 = await new Promise((resolve, reject) => {
-        const reader = new FileReader()
-        reader.onload = () => resolve(reader.result.split(',')[1])
-        reader.onerror = reject
-        reader.readAsDataURL(blob)
-      })
-      await invoke('plugin:save|saveToDownloads', {
-        filename: project.name + '.mp4',
-        mimeType: 'video/mp4',
-        data: base64,
-      })
-    } else {
-      window.saveFileFromWick(blob, project.name, '.mp4')
-    }
+    onProgress && onProgress('Saving video...', 99)
+    await window.saveFileFromWick(blob, project.name, '.mp4')
 
-    onProgress && onProgress('Rendering Complete! Downloading...', 100)
+    onProgress && onProgress('Video export complete.', 100)
     onFinish && onFinish()
   }
 
