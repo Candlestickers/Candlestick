@@ -26,6 +26,7 @@ import iconBrushBlack from 'resources/toolbar-icons/brush-black.svg';
 import iconCursor from 'resources/toolbar-icons/cursor.svg';
 import iconEllipse from 'resources/toolbar-icons/ellipse.svg';
 import iconRectangle from 'resources/toolbar-icons/rectangle.svg';
+import iconShapes from 'resources/toolbar-icons/shapes.svg';
 import iconLine from 'resources/toolbar-icons/line.svg';
 import iconPencil from 'resources/toolbar-icons/pencil.svg';
 import iconPencilBlack from 'resources/toolbar-icons/pencil-black.svg';
@@ -216,6 +217,7 @@ const icons = {
   "cursor":iconCursor,
   "ellipse":iconEllipse,
   "rectangle":iconRectangle,
+  "shapes":iconShapes,
   "line":iconLine,
   "pencil":iconPencil,
   "pencil-black":iconPencilBlack,

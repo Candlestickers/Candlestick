@@ -30,6 +30,8 @@ import PopupMenu from 'Editor/Util/PopupMenu/PopupMenu';
 
 var classNames = require('classnames');
 
+const shapeTools = ['rectangle', 'ellipse'];
+
 function mobileCanvasActions(project, previewPlaying) {
   const selected = previewPlaying ? [] : project.selection.getSelectedObjects('Canvas');
   if (!selected.length) return {};
@@ -55,6 +57,7 @@ class Toolbox extends Component {
     super(props);
 
     this.state = {
+      shapeTool: shapeTools[0],
       openSettings: null,
       moreCanvasActionsPopoverOpen: false,
       dropdownSelector: null
@@ -73,9 +76,17 @@ class Toolbox extends Component {
       cursors: {active: 'cursor', options: ['cursor', 'pathcursor']},
       brushes: {active: 'brush', options: ['brush', 'pencil']},
       eraser: 'eraser',
-      shapes: {active: 'rectangle', options: ['rectangle', 'ellipse', 'line', 'text']},
+      shapes: {active: shapeTools[0], options: [...shapeTools, 'line', 'text']},
       tools: {active: 'fillbucket', options: ['fillbucket', 'eyedropper']}
     }
+  }
+
+  // Keep the last shape selected by a shortcut or the mobile tool menu.
+  static getDerivedStateFromProps({ activeToolName }, { shapeTool }) {
+    if (activeToolName !== shapeTool && shapeTools.includes(activeToolName)) {
+      return { shapeTool: activeToolName };
+    }
+    return null;
   }
 
   renderAction = (action, i) => {
@@ -114,8 +125,8 @@ class Toolbox extends Component {
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='brush' tooltip="Brush" />
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='pencil' tooltip="Pencil" />
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='eraser' tooltip="Eraser" />
-        <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='rectangle' tooltip="Rectangle" />
-        <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='ellipse' tooltip="Ellipse" />
+        <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name={this.state.shapeTool}
+          icon="shapes" tooltip="Shapes" shortcutTools={shapeTools} />
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='line' tooltip="Line" />
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='pathcursor' tooltip="Path Cursor" />
         <ToolButton {...this.toolButtonProps} keyMap={this.props.keyMap} name='text' tooltip="Text" />
@@ -313,6 +324,7 @@ class Toolbox extends Component {
                 action={() => this.props.setActiveTool(val.active)} 
                 secondaryAction={() => this.toggleDropdownSelector(key)} 
                 name={val.active}
+                icon={shapeTools.includes(val.active) ? 'shapes' : val.active}
                 dropdown={true}/>
               <PopupMenu
                 mobile={true}
@@ -326,6 +338,7 @@ class Toolbox extends Component {
                     return (option !== val.active && <ToolButton    
                       key={option}
                       {...this.toolButtonProps}
+                      useClickEvent={key === 'shapes'}
                       action={() => {
                         val.active = option;
                         this.props.setActiveTool(option);
