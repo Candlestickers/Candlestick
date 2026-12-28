@@ -1498,7 +1498,7 @@ orderDynamicFrames() {
                         const MS_PER_FRAME = 1000 / this.project.framerate;
                         const SOUND_FRAME_OVERFLOW = 45;
                         const MIN_SOUND_LENGTH = 33;
-                        const FADE_IN_OUT_DURATION = 15;
+                        const FADE_IN_DURATION = 5;
                         const soundLength = Math.max(MS_PER_FRAME, MIN_SOUND_LENGTH) + SOUND_FRAME_OVERFLOW;
                         
                         // Cancel the function that auto-stops the sound after a frame
@@ -1510,6 +1510,7 @@ orderDynamicFrames() {
                             // Initiate sound
                             this.soundID = soundAsset.play(options);
                         }
+                        soundAsset._howl.fade(0, 1, FADE_IN_DURATION, this.soundID);
                         this.autostopID = setTimeout(this.stopSound, soundLength);
                     },
                     stopSound () {
