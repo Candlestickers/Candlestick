@@ -1450,72 +1450,73 @@ orderDynamicFrames() {
         const FADE_MS = 17;
         const SCRUB_MS = Math.max(1000 / this.project.framerate, 33);
 
-        /**
-         * if past scrub sounds aren't already fading out, cancel their fade-out timeout and instead fade them out now
-         * fade in all sounds for this scrub, and set a timeout for them to fade out
-         * (the fading out sounds from before and the fading in sounds now will both be audible)
-         */
-
-        // fade out all past scrub sounds that aren't already fading out
-        this.audioScrubSounds.forEach(soundObj => {
+        // slice to use shallow copy and allow deleting items
+        this.audioScrubSounds.slice().forEach(soundObj => {
             // if a stopTimeoutID isn't set, the fade-out hasn't started yet
-            if(!soundObj.stopTimeoutID) {
+            if (soundObj.stopTimeoutID === null) {
                 // fade out early
                 clearTimeout(soundObj.fadeOutTimeoutID);
                 soundObj.fadeOut();
             }
         });
-        
+
         // create/play new scrub sounds at this location
         this.activeTimeline.layers.forEach(layer => {
-            console.log(layer.name);
             const frame = layer.activeFrame;
-            if (!frame) {
-                if (layer.uuid in this.audioScrubSounds) this.audioScrubSounds[layer.uuid].stopSound();
-                return;
-            }
+            if (!frame || !frame.sound) return;
 
             const soundAsset = frame.sound;
-            if(soundAsset) {
-                console.log("soundAsset");
-                // go to the correct position and fade in
-                const soundID = soundAsset.play();
-                console.log("seeking to " + (frame.playheadSoundOffsetMS + frame.soundStart - FADE_MS/2))
-                soundAsset._howl.seek(frame.playheadSoundOffsetMS + frame.soundStart - FADE_MS/2, soundID);
-                soundAsset._howl.fade(0, 1, FADE_MS, soundID);
+            const options = {
+                seekMS: frame.playheadSoundOffsetMS + frame.soundStart - FADE_MS/2,
+                volume: frame.soundVolume,
+                loop: frame.soundLoop
+            };
+            const soundID = soundAsset.play(options);
+            if (soundID === undefined) return;
 
-                let soundObj = {
-                    project: this,
-                    soundAsset,
-                    soundID,
-                    fadeOutTimeoutID: null,
-                    stopTimeoutID: null,
-                    fadeOut() {
-                        this.fadeOutTimeoutID = null;
-                        soundAsset._howl.fade(soundAsset._howl.volume(this.soundID), 0, FADE_MS, this.soundID); // fade from current volume to zero
-                        this.stopTimeoutID = setTimeout(() => { // stop/remove this sound after it should be faded out
-                            soundAsset._howl.stop(this.soundID);
-                            delete this.project.audioScrubSounds[soundAsset];
-                        }, FADE_MS);
-                    }
+            soundAsset._howl.fade(0, options.volume, FADE_MS, soundID);
+
+            const soundObj = {
+                project: this,
+                soundAsset,
+                soundID,
+                fadeOutTimeoutID: null,
+                stopTimeoutID: null,
+                fadeOut() {
+                    if (this.stopTimeoutID !== null) return;
+                    clearTimeout(this.fadeOutTimeoutID);
+                    this.fadeOutTimeoutID = null;
+                    // fade from current volume to zero, in case fade-out occurs during fade-in
+                    const currentVolume = soundAsset._howl.volume(this.soundID);
+                    soundAsset._howl.fade(currentVolume, 0, FADE_MS, this.soundID);
+                    // stop/remove sound when done
+                    this.stopTimeoutID = setTimeout(() => {
+                        this.project._stopAudioScrubSound(this);
+                    }, FADE_MS);
                 }
-                // schedule fade out
-                soundObj.fadeOutTimeoutID = setTimeout(() => {
-                    soundObj.fadeOut();
-                }, SCRUB_MS);
+            };
 
-                // add to all scrub sounds
-                this.audioScrubSounds.push(soundObj);
-            } else {
-                console.log("no soundAsset");
-            }
+            // schedule fade out
+            soundObj.fadeOutTimeoutID = setTimeout(() => {
+                soundObj.fadeOut();
+            }, SCRUB_MS);
+            // add to all scrub sounds
+            this.audioScrubSounds.push(soundObj);
         });
     }
 
+    _stopAudioScrubSound(soundObj) {
+        const index = this.audioScrubSounds.indexOf(soundObj); if (index === -1) return;
+
+        clearTimeout(soundObj.fadeOutTimeoutID);
+        clearTimeout(soundObj.stopTimeoutID);
+        soundObj.soundAsset.stop(soundObj.soundID);
+        this.audioScrubSounds.splice(index, 1);
+    }
+
     stopAudioScrubSounds () {
-        for (const soundObj of Object.values(this.audioScrubSounds)) {
-            soundObj.stopSound();
-        }
+        // slice to use shallow copy and allow deleting items
+        this.audioScrubSounds.slice().forEach(soundObj => this._stopAudioScrubSound(soundObj));
     }
 
     /**
