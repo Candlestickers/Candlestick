@@ -1450,6 +1450,7 @@ orderDynamicFrames() {
         const FADE_MS = 17;
         const SCRUB_MS = Math.max(1000 / this.project.framerate, 33);
 
+        // fade out all past scrub sounds that aren't already fading out
         // slice to use shallow copy and allow deleting items
         this.audioScrubSounds.slice().forEach(soundObj => {
             // if a stopTimeoutID isn't set, the fade-out hasn't started yet
