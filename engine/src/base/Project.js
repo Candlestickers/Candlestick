@@ -63,7 +63,7 @@ Wick.Project = class extends Wick.Base {
         this._internalErrorMessages = [];
 
         this.soundsPlayed = []; // List of all sounds that have been played during this play through of the project.
-        this.audioScrubSounds = {}; // List of all sounds currently being played by audio scrubbing.
+        this.audioScrubSounds = []; // List of all sounds currently being played by audio scrubbing.
 
         this._mouseTargets = [];
 
@@ -1441,96 +1441,73 @@ orderDynamicFrames() {
     }
 
     playAudioScrubSounds () {
-        if (this.playing) return;
-        if (!this.toolSettings.getSetting('audioScrubbingEnabled')) {
+        // don't play scrub sounds if project is running or scrubbing is disabled
+        if (this.playing || !this.toolSettings.getSetting('audioScrubbingEnabled')) {
             this.stopAudioScrubSounds();
             return;
         }
 
-        const FADE_DURATION = 17;
-        const SOUND_LEN = Math.max(1000 / this.project.framerate, 33);
+        const FADE_MS = 17;
+        const SCRUB_MS = Math.max(1000 / this.project.framerate, 33);
 
+        /**
+         * if past scrub sounds aren't already fading out, cancel their fade-out timeout and instead fade them out now
+         * fade in all sounds for this scrub, and set a timeout for them to fade out
+         * (the fading out sounds from before and the fading in sounds now will both be audible)
+         */
+
+        // fade out all past scrub sounds that aren't already fading out
+        this.audioScrubSounds.forEach(soundObj => {
+            // if a stopTimeoutID isn't set, the fade-out hasn't started yet
+            if(!soundObj.stopTimeoutID) {
+                // fade out early
+                clearTimeout(soundObj.fadeOutTimeoutID);
+                soundObj.fadeOut();
+            }
+        });
+        
+        // create/play new scrub sounds at this location
         this.activeTimeline.layers.forEach(layer => {
-            // If audioScrubSounds doesn't have a sound for this layer:
-            //     Create a new sound object
-            // Else if the current frame doesn't have a sound:
-            //     Stop the previous sound
-            // Else if the active sound didn't change:
-            //     Move the sound to the new time
-            // Else if the active sound changed:
-            //     Stop the previous sound and create a new sound object
+            console.log(layer.name);
             const frame = layer.activeFrame;
             if (!frame) {
                 if (layer.uuid in this.audioScrubSounds) this.audioScrubSounds[layer.uuid].stopSound();
                 return;
             }
 
-            const frameUUID = frame.uuid, soundAsset = frame.sound;
-            let stopPrevSound = false, startNewSound = false, moveExistingSound = false;
-            if (!(layer.uuid in this.audioScrubSounds)) {
-                // No sound currently playing for this layer
-                if (soundAsset) {
-                    // If the new frame has a sound, start playing it
-                    startNewSound = true;
-                    moveExistingSound = true;
-                }
-            } else if (!soundAsset) {
-                // Sound currently playing, but new frame has no sound
-                stopPrevSound = true;
-            } else if (frameUUID === this.audioScrubSounds[layer.uuid].frameUUID) {
-                // Stayed inside last frame with sound
-                moveExistingSound = true;
-            } else {
-                // Switched to new frame with sound
-                stopPrevSound = true;
-                startNewSound = true;
-                moveExistingSound = true;
-            }
+            const soundAsset = frame.sound;
+            if(soundAsset) {
+                console.log("soundAsset");
+                // go to the correct position and fade in
+                const soundID = soundAsset.play();
+                console.log("seeking to " + (frame.playheadSoundOffsetMS + frame.soundStart - FADE_MS/2))
+                soundAsset._howl.seek(frame.playheadSoundOffsetMS + frame.soundStart - FADE_MS/2, soundID);
+                soundAsset._howl.fade(0, 1, FADE_MS, soundID);
 
-            if (stopPrevSound) {
-                this.audioScrubSounds[layer.uuid].stopSound();
-            }
-            if (startNewSound) {
-                // Initializing an object (entering frame or audio scrubbing first time)
-                this.audioScrubSounds[layer.uuid] = {
+                let soundObj = {
                     project: this,
-                    frameUUID,
                     soundAsset,
-                    soundID: null,
-                    autostopID: null,
-                    playSound (options) {
-                        // Cancel the function that auto-stops the sound after a frame
-                        if (this.autostopID) {
-                            // Sound already started
-                            clearTimeout(this.autostopID);
-                            soundAsset._howl.seek(options.seekMS / 1000, this.soundID);
-                        } else {
-                            // Initiate sound
-                            this.soundID = soundAsset.play(options);
-                        }
-                        soundAsset._howl.fade(0, 1, FADE_DURATION, this.soundID);
-                        this.autostopID = setTimeout(this.stopSound, SOUND_LEN);
-
-                        soundAsset._howl.off("fade");
-                    },
-                    stopSound () {
-                        // Stop sound asset and clean up
-                        soundAsset._howl.fade(1, 0, FADE_DURATION, this.soundID);
-                        soundAsset._howl.on("fade", function() {
-                            soundAsset.stop(this.soundID);
-                            console.log("fade finished");
-                        });
-                        clearTimeout(this.autostopID);
-                        delete this.project.audioScrubSounds[layer.uuid];
+                    soundID,
+                    fadeOutTimeoutID: null,
+                    stopTimeoutID: null,
+                    fadeOut() {
+                        this.fadeOutTimeoutID = null;
+                        soundAsset._howl.fade(soundAsset._howl.volume(this.soundID), 0, FADE_MS, this.soundID); // fade from current volume to zero
+                        this.stopTimeoutID = setTimeout(() => { // stop/remove this sound after it should be faded out
+                            soundAsset._howl.stop(this.soundID);
+                            delete this.project.audioScrubSounds[soundAsset];
+                        }, FADE_MS);
                     }
                 }
-            }
-            if (moveExistingSound) {
-                this.audioScrubSounds[layer.uuid].playSound({
-                    seekMS: frame.playheadSoundOffsetMS + frame.soundStart - FADE_DURATION/2,
-                    volume: frame.soundVolume,
-                    loop: frame.soundLoop
-                });
+                // schedule fade out
+                soundObj.fadeOutTimeoutID = setTimeout(() => {
+                    soundObj.fadeOut();
+                }, SCRUB_MS);
+
+                // add to all scrub sounds
+                this.audioScrubSounds.push(soundObj);
+            } else {
+                console.log("no soundAsset");
             }
         });
     }
