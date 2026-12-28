@@ -92,6 +92,13 @@ class MobileContainer extends Component {
         }
     }
 
+    onTabSelect = selectedTab => {
+        if (selectedTab === this.state.selectedTab || this.props.collapsed) {
+            this.props.onTogglePanel();
+        }
+        this.setState({ selectedTab });
+    }
+
     renderTimeline = (props) => {
         return(
             <Fragment>
@@ -190,7 +197,8 @@ class MobileContainer extends Component {
         return (
             <MobileTabbedInterface className="mobile-container"
                 selectedTab={this.state.selectedTab}
-                onTabSelect={selectedTab => this.setState({ selectedTab })}
+                collapsed={this.props.collapsed}
+                onTabSelect={this.onTabSelect}
                 tabs={this.state.availableTabs.map(label => ({ label, ...panels[label] }))}>
                 {this.state.availableTabs.map(label => <Fragment key={label}>{panels[label].render()}</Fragment>)}
             </MobileTabbedInterface>

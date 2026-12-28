@@ -73,6 +73,7 @@ class MobileTabbedInterface extends Component {
                     role="tab"
                     aria-label={tab.label}
                     aria-selected={this.selectedTab === tab.label}
+                    aria-expanded={this.selectedTab === tab.label && !this.props.collapsed}
                     key={`tab-${tab.label}-${i}`}
                     className={classNames("mobile-tabbed-interface-main-tab", 
                                           "mobile-"+tab.label+"-tab", 
@@ -92,7 +93,7 @@ class MobileTabbedInterface extends Component {
         return (
             <div className={classNames("mobile-tabbed-interface", this.props.className)}>
                 {this.renderTabs()}
-                <div className={classNames("mobile-tabbed-interface-body", this.props.bodyClassName)}>
+                <div className={classNames("mobile-tabbed-interface-body", this.props.bodyClassName)} hidden={this.props.collapsed}>
                     {this.props.children[this.props.tabs.map((tab) => tab.label).indexOf(this.selectedTab)]}
                 </div>
             </div>

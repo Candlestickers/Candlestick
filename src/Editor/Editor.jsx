@@ -185,6 +185,7 @@ class Editor extends EditorCore {
             outlinerPoppedOut: false,
             inspectorSize: 250,
             timelineSize: 175,
+            mobilePanelCollapsed: false,
             assetLibrarySize: 150,
             consoleLogs: [],
             warningModalInfo: {
@@ -650,6 +651,10 @@ class Editor extends EditorCore {
 
     toggleOutliner = () => {
         this.setState({ outlinerPoppedOut: !this.state.outlinerPoppedOut });
+    }
+
+    toggleMobilePanel = () => {
+        this.setState(state => ({ mobilePanelCollapsed: !state.mobilePanelCollapsed }), this.onResize);
     }
 
     onResize = (e) => {
@@ -1257,7 +1262,8 @@ class Editor extends EditorCore {
                                         </DockedPanel>
                                     </div>
                                     <div className={classNames("editor-canvas-timeline-panel", { 'editor-canvas-timeline-panel-medium': renderSize === 'medium' }, { 'editor-canvas-timeline-panel-small': renderSize === 'small' })}>
-                                        <ReflexContainer windowResizeAware={true} orientation="horizontal">
+                                        <ReflexContainer windowResizeAware={true} orientation="horizontal"
+                                            className={classNames({ 'mobile-panel-collapsed': renderSize === 'small' && this.state.mobilePanelCollapsed })}>
                                             {/* Canvas and Popout Outliner */}
                                             <ReflexElement>
                                                 <ReflexContainer windowResizeAware={true} orientation="vertical">
@@ -1347,6 +1353,8 @@ class Editor extends EditorCore {
                                                     {renderSize === "small"
                                                         && <MobileContainer
                                                             ref={this.mobileContainer}
+                                                            collapsed={this.state.mobilePanelCollapsed}
+                                                            onTogglePanel={this.toggleMobilePanel}
                                                             activeTool={this.getActiveTool().name}
                                                             setActiveTool={this.setActiveTool}
                                                             getToolSettingRestrictions={this.getToolSettingRestrictions}
