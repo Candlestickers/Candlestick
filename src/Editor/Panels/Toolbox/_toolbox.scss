@@ -104,8 +104,21 @@ $toolbox-max-button-size: 30px;
   overscroll-behavior: contain;
 }
 
-// Fit actions beside Fill and Stroke by shrinking the gaps before the buttons.
-.mobile-path-selection .medium-toolbox-row:first-child {
+// Tool settings and selection actions share the space before Fill and Stroke.
+.toolbox-container-small .medium-toolbox-row:first-child {
+  #settings-panel-container {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .settings-numeric-slider {
+    margin-right: 4px;
+  }
+
+  .settings-numeric-slider-icon {
+    margin-right: 0;
+  }
+
   .tool-collection-container,
   .toolbox-actions-right-container,
   .toolbox-actions-right {
@@ -128,11 +141,22 @@ $toolbox-max-button-size: 30px;
   }
 }
 
-// Keep the six tools and all four selection actions visible on narrow phones.
-@media (max-width: 355px) {
-  .medium-toolbox-row:first-child {
-    .toolbox-item.mobile {
-      margin-left: 0;
+// Leave room for both rectangle settings on narrow phones.
+@media (max-width: 359px) {
+  .toolbox-container-small .medium-toolbox-row:first-child {
+    .settings-numeric-slider {
+      margin-right: 1px;
+    }
+
+    .settings-numeric-slider-icon {
+      width: 19px;
+      height: 19px;
+      padding: 1px;
+    }
+
+    .settings-numeric-input.mobile {
+      width: 30px !important;
+      padding: 0;
     }
 
     .toolbox-break.mobile {
@@ -140,7 +164,7 @@ $toolbox-max-button-size: 30px;
     }
 
     .mobile-tool-colors {
-      padding: 0 1px;
+      padding: 0;
       gap: 4px;
     }
   }

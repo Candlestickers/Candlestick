@@ -319,7 +319,8 @@ class ToolSettings extends Component {
 
   renderGapFillAmount = () => {
     return (
-      <ToolSettingsInput
+      <ToolSettingsInput renderSize={this.props.renderSize}
+        isMobile={this.props.isMobile}
         name='Gap Fill Amount'
         icon='gapfillamount'
         type='numeric'

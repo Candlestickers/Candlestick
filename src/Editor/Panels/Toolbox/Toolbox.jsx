@@ -281,29 +281,27 @@ class Toolbox extends Component {
     const available = mobileCanvasActions(project, previewPlaying);
     const editSelection = activeToolName === 'cursor' && available.pathsOnly;
     const showColors = editSelection || (!previewPlaying && mobileColorTools.includes(activeToolName));
+    const showDivider = available.alignment || showColors || activeToolName === 'eraser';
     return (
-      <div className={classNames("tool-box", "tool-box-medium", { "mobile-path-selection": editSelection })}>
+      <div className="tool-box tool-box-medium">
         <div className="medium-toolbox-row">
           {this.renderToolButtonsMobile()}
-          {available.alignment && <ToolboxBreak className="toolbox-break mobile" />}
-          {this.renderCanvasActionsMobile(available)}
+          {showDivider && <ToolboxBreak className="toolbox-break mobile" />}
+          {available.alignment ? this.renderCanvasActionsMobile(available) : (
+            <ToolSettings
+              renderSize={this.props.renderSize}
+              isMobile
+              activeTool={activeToolName}
+              getToolSetting={this.props.getToolSetting}
+              setToolSetting={this.props.setToolSetting}
+              getToolSettingRestrictions={this.props.getToolSettingRestrictions}
+              toggleBrushModes={this.props.toggleBrushModes}
+              showBrushModes={this.props.showBrushModes}
+            />
+          )}
           {showColors && <MobileToolColors key={activeToolName} {...this.props} editSelection={editSelection} />}
         </div>
-        <div className="medium-toolbox-row">
-          <ToolSettings renderSize={this.props.renderSize}
-            isMobile={true}
-            activeTool={this.props.activeToolName}
-            getToolSetting={this.props.getToolSetting}
-            setToolSetting={this.props.setToolSetting}
-            getToolSettingRestrictions={this.props.getToolSettingRestrictions}
-            toggleBrushModes={this.props.toggleBrushModes}
-            showCanvasActions={this.props.showCanvasActions}
-            showBooleanCanvasActions={this.showBooleanCanvasActions}
-            showLayersCanvasActions={this.showLayersCanvasActions}
-            showAlignmentCanvasActions={this.showAlignmentCanvasActions}
-            showBrushModes={this.props.showBrushModes}/>
-        </div>
-
+        <div className="medium-toolbox-row" />
       </div>
     )
   }

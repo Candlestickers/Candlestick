@@ -21,9 +21,10 @@ export default function SettingsNumericSlider (props) {
       const rect = triggerRef.current.getBoundingClientRect();
       setPopoverStyle({
         position: 'fixed',
-        top: rect.bottom + 4,
-        left: rect.left + rect.width / 2,
-        transform: 'translateX(-50%)',
+        // Keep the mobile slider inside the right edge and clear of the text handle.
+        ...(props.isMobile
+          ? { top: rect.bottom + 24, right: 8, width: 180 }
+          : { top: rect.bottom + 4, left: rect.left + rect.width / 2, transform: 'translateX(-50%)' }),
         zIndex: 100,
       });
     }
