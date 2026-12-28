@@ -1447,8 +1447,8 @@ orderDynamicFrames() {
             return;
         }
 
-        const FADE_DURATION = 500;
-        const SOUND_LEN = Math.max(1000 / this.project.framerate, 1000);
+        const FADE_DURATION = 17;
+        const SOUND_LEN = Math.max(1000 / this.project.framerate, 33);
 
         this.activeTimeline.layers.forEach(layer => {
             // If audioScrubSounds doesn't have a sound for this layer:
@@ -1510,11 +1510,16 @@ orderDynamicFrames() {
                         }
                         soundAsset._howl.fade(0, 1, FADE_DURATION, this.soundID);
                         this.autostopID = setTimeout(this.stopSound, SOUND_LEN);
+
+                        soundAsset._howl.off("fade");
                     },
                     stopSound () {
                         // Stop sound asset and clean up
                         soundAsset._howl.fade(1, 0, FADE_DURATION, this.soundID);
-                        setTimeout(() => soundAsset.stop(this.soundID), FADE_DURATION)
+                        soundAsset._howl.on("fade", function() {
+                            soundAsset.stop(this.soundID);
+                            console.log("fade finished");
+                        });
                         clearTimeout(this.autostopID);
                         delete this.project.audioScrubSounds[layer.uuid];
                     }
