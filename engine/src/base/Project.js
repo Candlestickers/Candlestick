@@ -1446,6 +1446,10 @@ orderDynamicFrames() {
             this.stopAudioScrubSounds();
             return;
         }
+
+        const FADE_DURATION = 500;
+        const SOUND_LEN = Math.max(1000 / this.project.framerate, 1000);
+
         this.activeTimeline.layers.forEach(layer => {
             // If audioScrubSounds doesn't have a sound for this layer:
             //     Create a new sound object
@@ -1495,12 +1499,6 @@ orderDynamicFrames() {
                     soundID: null,
                     autostopID: null,
                     playSound (options) {
-                        const MS_PER_FRAME = 1000 / this.project.framerate;
-                        const SOUND_FRAME_OVERFLOW = 45;
-                        const MIN_SOUND_LENGTH = 33;
-                        const FADE_IN_DURATION = 5;
-                        const soundLength = Math.max(MS_PER_FRAME, MIN_SOUND_LENGTH) + SOUND_FRAME_OVERFLOW;
-                        
                         // Cancel the function that auto-stops the sound after a frame
                         if (this.autostopID) {
                             // Sound already started
@@ -1510,12 +1508,13 @@ orderDynamicFrames() {
                             // Initiate sound
                             this.soundID = soundAsset.play(options);
                         }
-                        soundAsset._howl.fade(0, 1, FADE_IN_DURATION, this.soundID);
-                        this.autostopID = setTimeout(this.stopSound, soundLength);
+                        soundAsset._howl.fade(0, 1, FADE_DURATION, this.soundID);
+                        this.autostopID = setTimeout(this.stopSound, SOUND_LEN);
                     },
                     stopSound () {
                         // Stop sound asset and clean up
-                        soundAsset.stop(this.soundID);
+                        soundAsset._howl.fade(1, 0, FADE_DURATION, this.soundID);
+                        setTimeout(() => soundAsset.stop(this.soundID), FADE_DURATION)
                         clearTimeout(this.autostopID);
                         delete this.project.audioScrubSounds[layer.uuid];
                     }
@@ -1523,7 +1522,7 @@ orderDynamicFrames() {
             }
             if (moveExistingSound) {
                 this.audioScrubSounds[layer.uuid].playSound({
-                    seekMS: frame.playheadSoundOffsetMS + frame.soundStart,
+                    seekMS: frame.playheadSoundOffsetMS + frame.soundStart - FADE_DURATION/2,
                     volume: frame.soundVolume,
                     loop: frame.soundLoop
                 });
