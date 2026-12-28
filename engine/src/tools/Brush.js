@@ -219,6 +219,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
         try {
             this._updateLastMouseState(point, this.pressure);
             this.croquis.down(point.x, point.y, this.pressure);
+            this.croquis.setPaintingOpacity(1);
         } catch (e) {
             this.handleBrushError(e);
             return;
@@ -344,13 +345,12 @@ Wick.Tools.Brush = class extends Wick.Tool {
         // make sure we never commit anything from this aborted stroke
         this._suppressCommit = true;
 
-        // close the stroke in croquis so it releases internal state
+        // Croquis finishes stabilized strokes asynchronously. Hide the preview
+        // and let it finish transparently so it can't redraw a canceled stroke.
+        this.croquis.setPaintingOpacity(0);
         try {
             this.croquis.up(this._lastMousePoint.x, this._lastMousePoint.y, this._lastMousePressure);
         } catch (_) {}
-
-        // nuke any raster the abort might have left behind — do it now, not later
-        this.croquis.clearLayer();
 
         // ensure stale crop bounds don't leak into the next potrace
         this._resetStrokeBounds(this._lastMousePoint);
