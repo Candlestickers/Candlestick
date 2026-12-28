@@ -35,7 +35,8 @@ $toolbox-max-button-size: 30px;
   overflow-x: hidden;
 }
 
-.tool-box-large {
+.tool-box-large,
+.tool-box-small {
   flex-direction: row;
   align-items: center;
   overflow: hidden; 
@@ -105,7 +106,7 @@ $toolbox-max-button-size: 30px;
 }
 
 // Tool settings and selection actions share the space before Fill and Stroke.
-.toolbox-container-small .medium-toolbox-row:first-child {
+.tool-box-small {
   #settings-panel-container {
     margin-left: auto;
     flex-shrink: 0;
@@ -143,7 +144,7 @@ $toolbox-max-button-size: 30px;
 
 // Leave room for both rectangle settings on narrow phones.
 @media (max-width: 359px) {
-  .toolbox-container-small .medium-toolbox-row:first-child {
+  .tool-box-small {
     .settings-numeric-slider {
       margin-right: 1px;
     }

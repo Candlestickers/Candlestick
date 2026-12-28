@@ -283,25 +283,22 @@ class Toolbox extends Component {
     const showColors = editSelection || (!previewPlaying && mobileColorTools.includes(activeToolName));
     const showDivider = available.alignment || showColors || activeToolName === 'eraser';
     return (
-      <div className="tool-box tool-box-medium">
-        <div className="medium-toolbox-row">
-          {this.renderToolButtonsMobile()}
-          {showDivider && <ToolboxBreak className="toolbox-break mobile" />}
-          {available.alignment ? this.renderCanvasActionsMobile(available) : (
-            <ToolSettings
-              renderSize={this.props.renderSize}
-              isMobile
-              activeTool={activeToolName}
-              getToolSetting={this.props.getToolSetting}
-              setToolSetting={this.props.setToolSetting}
-              getToolSettingRestrictions={this.props.getToolSettingRestrictions}
-              toggleBrushModes={this.props.toggleBrushModes}
-              showBrushModes={this.props.showBrushModes}
-            />
-          )}
-          {showColors && <MobileToolColors key={activeToolName} {...this.props} editSelection={editSelection} />}
-        </div>
-        <div className="medium-toolbox-row" />
+      <div className="tool-box tool-box-small">
+        {this.renderToolButtonsMobile()}
+        {showDivider && <ToolboxBreak className="toolbox-break mobile" />}
+        {available.alignment ? this.renderCanvasActionsMobile(available) : (
+          <ToolSettings
+            renderSize={this.props.renderSize}
+            isMobile
+            activeTool={activeToolName}
+            getToolSetting={this.props.getToolSetting}
+            setToolSetting={this.props.setToolSetting}
+            getToolSettingRestrictions={this.props.getToolSettingRestrictions}
+            toggleBrushModes={this.props.toggleBrushModes}
+            showBrushModes={this.props.showBrushModes}
+          />
+        )}
+        {showColors && <MobileToolColors key={activeToolName} {...this.props} editSelection={editSelection} />}
       </div>
     )
   }
