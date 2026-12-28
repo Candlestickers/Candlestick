@@ -1470,16 +1470,13 @@ orderDynamicFrames() {
                     startNewSound = true;
                     moveExistingSound = true;
                 }
-            }
-            else if (!soundAsset) {
+            } else if (!soundAsset) {
                 // Sound currently playing, but new frame has no sound
                 stopPrevSound = true;
-            }
-            else if (frameUUID === this.audioScrubSounds[layer.uuid].frameUUID) {
+            } else if (frameUUID === this.audioScrubSounds[layer.uuid].frameUUID) {
                 // Stayed inside last frame with sound
                 moveExistingSound = true;
-            }
-            else {
+            } else {
                 // Switched to new frame with sound
                 stopPrevSound = true;
                 startNewSound = true;
@@ -1497,47 +1494,23 @@ orderDynamicFrames() {
                     soundAsset,
                     soundID: null,
                     autostopID: null,
-                    soundStart: 0,
-                    soundStartFrame: 0,
                     playSound (options) {
                         const MS_PER_FRAME = 1000 / this.project.framerate;
-                        const STOP_SOUND_BUFFER = 67;
-                        const MAX_SOUND_LAG = Math.max(200, MS_PER_FRAME);
-                        const MIN_SOUND_LENGTH = 1000 / 30;
-                        const resetSound = () => {
-                            this.soundStart = Date.now();
-                            this.soundStartFrame = this.project.activeTimeline.playheadPosition;
-                            this.autostopID = setTimeout(this.stopSound, Math.max(MS_PER_FRAME, MIN_SOUND_LENGTH) + STOP_SOUND_BUFFER);
-                        }
+                        const SOUND_FRAME_OVERFLOW = 45;
+                        const MIN_SOUND_LENGTH = 33;
+                        const FADE_IN_OUT_DURATION = 15;
+                        const soundLength = Math.max(MS_PER_FRAME, MIN_SOUND_LENGTH) + SOUND_FRAME_OVERFLOW;
+                        
+                        // Cancel the function that auto-stops the sound after a frame
                         if (this.autostopID) {
-                            const soundProgress = Date.now() - this.soundStart;
-                            const playheadEndBound = (this.project.activeTimeline.playheadPosition - this.soundStartFrame + 1) * MS_PER_FRAME;
-                            if (soundProgress <= playheadEndBound) {
-                                // Update the timeout, making sure the sound doesn't lag too far behind
-                                clearTimeout(this.autostopID);
-                                let adjustedTimeout = playheadEndBound - soundProgress;
-                                if (adjustedTimeout > MAX_SOUND_LAG) {
-                                    const overflow = adjustedTimeout - MAX_SOUND_LAG;
-                                    soundAsset._howl.seek(
-                                        soundAsset._howl.seek(this.soundID) + overflow / 1000,
-                                        this.soundID
-                                    );
-                                    this.soundStart = Date.now();
-                                    this.soundStartFrame = this.project.activeTimeline.playheadPosition + 1 - MAX_SOUND_LAG / MS_PER_FRAME;
-                                    adjustedTimeout = MAX_SOUND_LAG;
-                                }
-                                this.autostopID = setTimeout(this.stopSound, Math.max(adjustedTimeout, MIN_SOUND_LENGTH) + STOP_SOUND_BUFFER);
-                            } else {
-                                // Playhead moved behind sound
-                                clearTimeout(this.autostopID);
-                                soundAsset._howl.seek(options.seekMS / 1000, this.soundID);
-                                resetSound();
-                            }
+                            // Sound already started
+                            clearTimeout(this.autostopID);
+                            soundAsset._howl.seek(options.seekMS / 1000, this.soundID);
                         } else {
                             // Initiate sound
                             this.soundID = soundAsset.play(options);
-                            resetSound();
                         }
+                        this.autostopID = setTimeout(this.stopSound, soundLength);
                     },
                     stopSound () {
                         // Stop sound asset and clean up
