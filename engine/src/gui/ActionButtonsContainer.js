@@ -96,6 +96,8 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
 
         // Only draw action buttons on bottom if we're not on mobile.
         if (!Wick.GUIElement.IS_MOBILE) {
+            const buttonY = this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.SCROLLBAR_SIZE / 2;
+
             // Gap Fill Mode button
             ctx.save();
             var method = this.project.model.activeTimeline.fillGapsMethod;
@@ -104,13 +106,13 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
             } else if (method === 'blank_frames') {
                 this.fillGapsModeButton.icon = 'gap_fill_menu_blank_frames';
             }
-            ctx.translate(18, this.canvas.height - Wick.GUIElement.NUMBER_LINE_HEIGHT - 4);
+            ctx.translate(18, buttonY);
                 this.fillGapsModeButton.draw(true);
             ctx.restore();
 
             // Frame Size button
             ctx.save();
-            ctx.translate(54, this.canvas.height - Wick.GUIElement.NUMBER_LINE_HEIGHT - 4);
+            ctx.translate(54, buttonY);
                 this.gridSizeButton.draw(true);
             ctx.restore();
         }

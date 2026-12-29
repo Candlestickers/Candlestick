@@ -97,7 +97,7 @@ Wick.GUIElement.Timeline = class extends Wick.GUIElement {
         ctx.restore();
 
         // Breadcrumbs
-        this.breadcrumbs.draw();
+        if (Wick.GUIElement.BREADCRUMBS_HEIGHT) this.breadcrumbs.draw();
 
         // Drop shadows
         ctx.save();
