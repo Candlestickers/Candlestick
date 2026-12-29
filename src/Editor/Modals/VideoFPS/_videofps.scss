@@ -1,0 +1,37 @@
+@import 'Editor/_wickbrand.scss';
+
+.modal-body.video-fps-modal {
+  height: auto;
+  max-width: 80%;
+  overflow-y: auto;
+  color: $editor-modal-text-gray;
+
+  .video-fps-file {
+    width: fit-content;
+    max-width: 100%;
+    padding: 1px 6px;
+    border-bottom: 2px solid $wick-cs-tab-bottom;
+    color: white;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .project-setting-element { width: 100%; margin-right: 0; }
+  .video-fps-source { margin-top: 10px; }
+  #video-fps-note { font-size: 14px; color: $wick-gray-text-light; }
+  #video-fps-note.video-fps-error { color: $wick-error-red-light; }
+
+  .video-fps-buttons {
+    display: flex;
+    width: 100%;
+    height: 28px;
+    margin-top: 18px;
+
+    button:disabled { opacity: 0.45; cursor: default; }
+
+    @media (max-width: 800px) {
+      > div { flex: 1; }
+    }
+  }
+}
