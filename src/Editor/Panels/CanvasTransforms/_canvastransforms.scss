@@ -20,6 +20,36 @@ $canvas-transforms-size: 40px;
   border-bottom-right-radius: 0px;
 }
 
+.exit-timeline-button {
+  position: absolute;
+  left: 12px;
+  bottom: 14px;
+  width: auto;
+  max-width: min(240px, 100% - 180px);
+  height: 42px;
+  gap: 7px;
+  padding: 0 16px;
+  border-radius: 21px;
+  background: #242426;
+  font: 700 16px/1 'Nunito Sans', sans-serif;
+  touch-action: manipulation;
+
+  img:first-child {
+    padding-right: 7px;
+    border-right: 1px solid rgba(white, .35);
+  }
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &:active {
+    background: $editor-secondary;
+  }
+}
+
 #canvas-zoom-options-container {
   display: flex;
   flex-direction: row;

@@ -32,12 +32,15 @@ import localForage from 'localforage';
 import 'react-toastify/dist/ReactToastify.css';
 import { toast } from 'react-toastify';
 import { useResizeDetector } from 'react-resize-detector';
+import { isMobile } from 'react-device-detect';
 
 import HotKeyInterface from './hotKeyMap';
 import ActionMapInterface from './actionMap';
 import ScriptInfoInterface from './scriptInfo';
 import FontInfoInterface from './fontInfo';
 import EditorCore from './EditorCore';
+import backIcon from 'resources/code-icons/back.svg';
+import timelineIconActive from 'resources/mobile-container-icons/timeline-icon-active.svg';
 
 import DockedPanel from './Panels/DockedPanel/DockedPanel';
 import Canvas from './Panels/Canvas/Canvas';
@@ -160,6 +163,9 @@ class Editor extends EditorCore {
         super();
         // Set path for engine dependencies
         window.Wick.resourcepath = 'corelibs/wick-engine/';
+
+        // Mobile uses a canvas button to exit the current clip
+        if (isMobile) window.Wick.GUIElement.BREADCRUMBS_HEIGHT = 0;
 
         // "Live" editor states
         this.project = null;
@@ -1195,6 +1201,8 @@ class Editor extends EditorCore {
         window.editor = this;
 
         let renderSize = this.getRenderSize();
+        const activeClip = isMobile && !this.state.previewPlaying && this.project.focus;
+        const timelineName = activeClip && !activeClip.isRoot && (activeClip.identifier || activeClip.classname);
 
         return (
             <DndProvider backend={HTML5Backend}>
@@ -1288,6 +1296,16 @@ class Editor extends EditorCore {
                                                                 />
                                                             </ResizeTrigger>
 
+                                                            {timelineName &&
+                                                                <button
+                                                                    type="button"
+                                                                    className="wick-button exit-timeline-button"
+                                                                    aria-label={`Exit ${timelineName} timeline`}
+                                                                    onClick={this.focusTimelineOfParentClip}>
+                                                                    <img src={backIcon} alt="" />
+                                                                    <img src={timelineIconActive} height="20" alt="" />
+                                                                    <span>{timelineName}</span>
+                                                                </button>}
                                                             <CanvasTransforms
                                                                 onionSkinEnabled={this.project.onionSkinEnabled}
                                                                 toggleOnionSkin={this.toggleOnionSkin}
