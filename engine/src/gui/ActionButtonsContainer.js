@@ -88,11 +88,12 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
         ctx.rect(0, 0, Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.NUMBER_LINE_HEIGHT);
         ctx.fill();
 
-        // Bottom background
-        ctx.fillStyle = '#111';
-        ctx.beginPath();
-        ctx.rect(0, this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.SCROLLBAR_SIZE, Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.SCROLLBAR_SIZE);
-        ctx.fill();
+        if (!this.project.usingTouch || !Wick.GUIElement.IS_MOBILE) {
+            ctx.fillStyle = '#111';
+            ctx.beginPath();
+            ctx.rect(0, this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.SCROLLBAR_SIZE, Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.SCROLLBAR_SIZE);
+            ctx.fill();
+        }
 
         // Only draw action buttons on bottom if we're not on mobile.
         if (!Wick.GUIElement.IS_MOBILE) {

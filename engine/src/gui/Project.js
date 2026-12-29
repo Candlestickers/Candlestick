@@ -42,6 +42,7 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
 
         this._scrollX = 0;
         this._scrollY = 0;
+        this.usingTouch = false;
 
         this._popupMenu = null;
 
@@ -82,6 +83,7 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
      * Removes all events from the document and canvas.
      */
     removeAllEventListeners () {
+        this._cancelTouch();
         this._attachedDocumentEvents.forEach((evt) => {
             document.removeEventListener(evt.event, evt.fn);
         }); 
@@ -108,19 +110,18 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
 
         if(!this._mouseEventsAttached) {
             // Mouse events
-            // (Only call these with non-touch devices)
             this.createDocumentEvent('mousemove', e => {
-                if(e.touches) return;
+                if(this._touch) return;
                 this._onMouseMove(e);
             }, false);
 
             this.createDocumentEvent('mouseup', e => {
-                if(e.touches) return;
+                if(this._touch) return;
                 this._onMouseUp(e);
             }, false);
 
             this.createCanvasEvent('mousedown', e => {
-                if(e.touches) return;
+                if(this._touch) return;
                 this._timeline_onMouseDown(e);
             }, false);
 
@@ -136,36 +137,144 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
             // Scroll events
             $(this._canvas).on('mousewheel', this._onMouseWheel.bind(this));
 
-            // Touch events
-            this.createCanvasEvent('touchstart', e => {
-                e.buttons = 0;
-                e.clientX = e.touches[0].clientX;
-                e.clientY = e.touches[0].clientY;
-                this._touchStartX = e.clientX;
-                this._touchStartY = e.clientY;
-                e.movementX = e.touches[0].movementX;
-                e.movementY = e.touches[0].movementY;
-                this._onMouseMove(e);
-                this._timeline_onMouseDown(e);
-            }, false);
-
-            this.createDocumentEvent('touchmove', e => {
-                e.buttons = 1;
-                e.clientX = e.touches[0].clientX;
-                e.clientY = e.touches[0].clientY;
-                e.movementX = e.clientX - this._touchStartX;
-                e.movementY = e.clientY - this._touchStartY;
-                this._touchStartX = e.clientX;
-                this._touchStartY = e.clientY;
-                this._onMouseMove(e);
-            }, false);
-
-            this.createDocumentEvent('touchend', e => {
-                this._onMouseUp(e);
-            }, false);
+            // Use the current pointer so a mouse or pen still works on a touchscreen
+            this._canvas.style.touchAction = 'none';
+            this.createDocumentEvent('pointerdown', e => {
+                if(e.target !== this._canvas) this._setTouchMode(e.pointerType === 'touch');
+            });
+            this.createCanvasEvent('pointerdown', e => {
+                if(e.pointerType !== 'touch') {
+                    this._setTouchMode(false);
+                    return;
+                }
+                e.preventDefault();
+                if(!e.isPrimary || this._touch) {
+                    this._cancelTouch();
+                    return;
+                }
+                if(this.canvasClicked) return;
+                this._canvas.setPointerCapture(e.pointerId);
+                this._startTouch(e);
+            });
+            this.createCanvasEvent('pointermove', e => {
+                if(e.pointerId === this._touch?.id) this._moveTouch(e);
+                else if(e.pointerType !== 'touch') this._setTouchMode(false);
+            });
+            this.createCanvasEvent('pointerup', e => {
+                if(e.pointerId === this._touch?.id) this._endTouch(e);
+            });
+            const cancel = e => {
+                if(e.pointerId === this._touch?.id) this._cancelTouch();
+            };
+            this.createCanvasEvent('lostpointercapture', cancel);
+            this.createCanvasEvent('pointercancel', cancel);
 
             this._mouseEventsAttached = true;
         }
+    }
+
+    _setTouchMode (touch) {
+        if(this.usingTouch === touch || this._touch) return;
+        this.usingTouch = touch;
+        if(this.canvas.offsetWidth) this.draw();
+    }
+
+    _startTouch (e) {
+        const G = Wick.GUIElement;
+        const wasTouch = this.usingTouch;
+        this._setTouchMode(true);
+        this._onMouseMove({clientX: e.clientX, clientY: e.clientY, buttons: 0});
+        const target = this._getTopMouseTarget();
+        const ruler = target instanceof G.NumberLine;
+        const onPlayhead = ruler && target.mousePlayheadPosition === target.model.playheadPosition;
+        // A first touch on a mouse scrollbar must not edit the frame underneath
+        const scrollbar = !wasTouch && (
+            (this._mouse.x >= G.LAYERS_CONTAINER_WIDTH && this._mouse.y >= this.canvas.height - G.SCROLLBAR_SIZE) ||
+            (this.model.activeTimeline.layers.length > 1 && this._mouse.x >= this.canvas.width - G.SCROLLBAR_SIZE &&
+                this._mouse.y >= G.BREADCRUMBS_HEIGHT + G.NUMBER_LINE_HEIGHT)
+        );
+        const touch = this._touch = {
+            id: e.pointerId, start: e, target,
+            x: this.scrollX, y: this.scrollY,
+            horizontal: this._mouse.x >= G.LAYERS_CONTAINER_WIDTH && this._mouse.y >= G.BREADCRUMBS_HEIGHT,
+            vertical: this._mouse.y >= G.BREADCRUMBS_HEIGHT + G.NUMBER_LINE_HEIGHT,
+            edit: onPlayhead || target instanceof G.OnionSkinRange,
+            moved: scrollbar,
+        };
+        if(scrollbar) return;
+
+        // A quick swipe must never select, create or move a frame
+        if(target instanceof G.Layer || target instanceof G.Frame ||
+           target instanceof G.Tween || target instanceof G.FramesContainer) {
+            touch.timer = setTimeout(() => {
+                touch.edit = true;
+                this._timeline_onMouseDown(e);
+            }, 350);
+        }
+    }
+
+    _moveTouch (e) {
+        const touch = this._touch;
+        const dx = touch.start.clientX - e.clientX;
+        const dy = touch.start.clientY - e.clientY;
+        if(!touch.moved) {
+            if(Math.hypot(dx, dy) < 8) return;
+            clearTimeout(touch.timer);
+            touch.moved = true;
+            if(touch.edit) {
+                if(!this.canvasClicked) this._timeline_onMouseDown(touch.start);
+                // Anchor the edit preview at the original press
+                this._onMouseDrag(touch.start);
+                this.draw();
+            } else {
+                this._mouseHoverTargets = [];
+            }
+        }
+        if(touch.edit) {
+            this._onMouseMove({clientX: e.clientX, clientY: e.clientY, buttons: 1});
+        } else {
+            if(touch.horizontal) this.scrollX = touch.x + dx;
+            if(touch.vertical) this.scrollY = touch.y + dy;
+            this.draw();
+        }
+    }
+
+    _endTouch (e) {
+        const touch = this._touch;
+        clearTimeout(touch.timer);
+        this._moveTouch(e);
+        if(!touch.moved && !this.canvasClicked) this._timeline_onMouseDown(touch.start);
+        if(touch.moved && touch.edit) {
+            const ghost = touch.target._ghost;
+            // Dropping outside the timeline must not remove any of the dragged frames
+            if(ghost instanceof Wick.GUIElement.FrameGhost && ghost._frames.some(frame =>
+                frame.start + ghost.moveCols < 1 ||
+                !frame.parentTimeline.layers[frame.parentLayer.index + ghost.moveRows]
+            )) return this._cancelTouch();
+            if(ghost instanceof Wick.GUIElement.FrameEdgeGhost && ghost._edge === 'left' &&
+                ghost._frames.some(frame => frame.start + ghost.moveCols < 1)) return this._cancelTouch();
+        }
+        if(this.canvasClicked) this._onMouseUp(e);
+        this._clearTouch();
+    }
+
+    _cancelTouch () {
+        if(!this._touch) return;
+        const { target, timer } = this._touch;
+        clearTimeout(timer);
+        clearInterval(this.autoscrollInterval);
+        this.autoscrollInterval = null;
+        this._isDragging = this.canvasClicked = false;
+        if(target instanceof Wick.GUIElement.FramesContainer) target._selectionBox = null;
+        if(target instanceof Wick.GUIElement.Frame || target instanceof Wick.GUIElement.Tween) target._ghost = null;
+        this._clearTouch();
+    }
+
+    _clearTouch () {
+        this._touch = null;
+        this._mouse = {x: -1, y: -1};
+        this._mouseHoverTargets = [];
+        this.draw();
     }
 
     /**
@@ -197,6 +306,11 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
 
         // Make sure canvas is the correct size
         this.resize();
+
+        if(this.usingTouch && this.canvas.width && this.canvas.height) {
+            this._scrollX = Math.min(this._scrollX, this.horizontalScrollSpace);
+            this._scrollY = Math.min(this._scrollY, this.verticalScrollSpace);
+        }
 
         // Reset drawn objects list
         this._drawnElements = [];
@@ -275,6 +389,11 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
      * @type {number}
      */
     get horizontalScrollSpace () {
+        if(this.usingTouch) {
+            // Leave room to add frames beyond the last occupied cell
+            const width = this.canvas.width - Wick.GUIElement.LAYERS_CONTAINER_WIDTH;
+            return Math.max(0, this.model.activeTimeline.length * this.gridCellWidth - width / 2);
+        }
         return (this.model.activeTimeline.length * this.gridCellWidth * 3) + 500;
     }
 
@@ -283,6 +402,11 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
      * @type {number}
      */
     get verticalScrollSpace () {
+        if(this.usingTouch) {
+            const footer = Wick.GUIElement.IS_MOBILE ? 0 : Wick.GUIElement.SCROLLBAR_SIZE;
+            const height = this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.NUMBER_LINE_HEIGHT - footer;
+            return Math.max(0, (this.model.activeTimeline.layers.length + 1) * this.gridCellHeight - height);
+        }
         return this.model.activeTimeline.layers.length * this.gridCellHeight + this.gridCellHeight * 2;
     }
 
@@ -355,7 +479,7 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
     checkForPlayheadAutoscroll () {
         var scrollWidth = this.canvas.width;
         scrollWidth -= Wick.GUIElement.LAYERS_CONTAINER_WIDTH;
-        scrollWidth -= Wick.GUIElement.SCROLLBAR_SIZE;
+        if(!this.usingTouch) scrollWidth -= Wick.GUIElement.SCROLLBAR_SIZE;
         scrollWidth -= this.gridCellWidth;
 
         var scrollMin = this.scrollX;
@@ -452,10 +576,10 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
         this.canvasClicked = false;
         this._isDragging = false;
 
-        this.draw();
-
-        // Call mousemove so that the next mouse targets can be found without having to move the mouse again
-        this._onMouseMove(e);
+        if(!this._touch) {
+            this.draw();
+            this._onMouseMove(e);
+        }
 
         clearInterval(this.autoscrollInterval);
         this.autoscrollInterval = null;
@@ -478,6 +602,7 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
      * @param {*} e 
      */
     _onMouseWheel (e) {
+        this._setTouchMode(false);
         e.preventDefault();
         if (!this.model.isPublished) {
             // Modifier + scroll (zoom instead of scroll if ctrl/ cmmd/ alt keys)
@@ -507,9 +632,10 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
 
         this.autoscrollInterval = setInterval(() => {
             var left = Wick.GUIElement.LAYERS_CONTAINER_WIDTH;
-            var right = this.canvas.width - Wick.GUIElement.SCROLLBAR_SIZE;
+            var scrollbar = this.usingTouch ? 0 : Wick.GUIElement.SCROLLBAR_SIZE;
+            var right = this.canvas.width - scrollbar;
             var top = Wick.GUIElement.NUMBER_LINE_HEIGHT + Wick.GUIElement.BREADCRUMBS_HEIGHT;
-            var bottom = this.canvas.height - Wick.GUIElement.SCROLLBAR_SIZE;
+            var bottom = this.canvas.height - scrollbar;
 
             var distFromLeft = this._mouse.x - left;
             var distFromRight = this._mouse.x - right;
