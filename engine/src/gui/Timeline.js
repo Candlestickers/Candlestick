@@ -82,19 +82,7 @@ Wick.GUIElement.Timeline = class extends Wick.GUIElement {
             this.actionButtonsContainer.draw();
         ctx.restore();
 
-        // Scrollbars
-        ctx.save();
-        ctx.translate(Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.BREADCRUMBS_HEIGHT + Wick.GUIElement.NUMBER_LINE_HEIGHT);
-            ctx.save();
-            ctx.translate(0, this.canvas.height - this.currentTranslation.y - Wick.GUIElement.SCROLLBAR_SIZE);
-                this.horizontalScrollbar.draw();
-            ctx.restore();
-
-            ctx.save();
-            ctx.translate(this.canvas.width - this.currentTranslation.x - Wick.GUIElement.SCROLLBAR_SIZE, 0);
-                this.verticalScrollbar.draw();
-            ctx.restore();
-        ctx.restore();
+        if(!this.project.usingTouch) this._drawScrollbars();
 
         // Breadcrumbs
         if (Wick.GUIElement.BREADCRUMBS_HEIGHT) this.breadcrumbs.draw();
@@ -109,6 +97,19 @@ Wick.GUIElement.Timeline = class extends Wick.GUIElement {
             ctx.beginPath();
             ctx.rect(0, 0, 1, this.canvas.height);
             ctx.fill();
+        ctx.restore();
+    }
+
+    _drawScrollbars () {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.translate(Wick.GUIElement.LAYERS_CONTAINER_WIDTH, this.canvas.height - Wick.GUIElement.SCROLLBAR_SIZE);
+        this.horizontalScrollbar.draw();
+        ctx.restore();
+
+        ctx.save();
+        ctx.translate(this.canvas.width - Wick.GUIElement.SCROLLBAR_SIZE, Wick.GUIElement.BREADCRUMBS_HEIGHT + Wick.GUIElement.NUMBER_LINE_HEIGHT);
+        this.verticalScrollbar.draw();
         ctx.restore();
     }
 }
