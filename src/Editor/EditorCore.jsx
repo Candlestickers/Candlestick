@@ -2638,11 +2638,11 @@ class EditorCore extends Component {
             this.projectDidChange({ actionName: 'Adjusted settings based on MP4' });
 
             // Await placement and audio so any failure goes through the same recovery path.
-            videoProject._children[1].activeFrame.end = videoProject._children.length - 3;
             const clip = await new Promise(resolve =>
                 videoProject.createClipInstanceFromAsset(gifAsset, width / 2, height / 2, resolve)
             );
             if (!clip || this.project !== videoProject) throw new Error('Could not place the video clip.');
+            videoProject.activeFrame.end = clip.timeline.length;
             this.selectObject(clip);
             this.setSelectionAttribute('animationType', 'playOnce');
             this.setSelectionAttribute('isSynced', true);

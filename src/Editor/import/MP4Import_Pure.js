@@ -1,6 +1,6 @@
-const DEFAULT_FPS = 12
+import { runVideoWorker } from './detectVideoFPS'
 
-const sleep = (ms) => new Promise(r => setTimeout(r, ms))
+const DEFAULT_FPS = 12
 
 function blobToDataURL(blob) {
   return new Promise((resolve, reject) => {
@@ -100,116 +100,117 @@ async function extractAudioWavFromMp4(file) {
   return new Blob([wavBuffer], { type: 'audio/wav' })
 }
 
-async function extractFramesFromMp4(file, { fps = DEFAULT_FPS, maxFrames = Infinity, onProgress = () => {} } = {}) {
-  const WORKER_COUNT = 4
+async function decodeVideoFrames(worker, fps, onProgress) {
+  await worker.createDir('/frames')
+  // Decode in presentation order and sample at the start of each output frame
+  // Standard JPEG tables avoid a WASM encoder failure on HD frames
+  const status = await worker.exec([
+    '-hide_banner', '-loglevel', 'error', '-i', '/input/video', '-map', '0:V:0', '-an',
+    '-vf', `fps=${fps}:round=up`, '-q:v', '3', '-huffman', 'default', '/frames/%09d.jpg',
+  ])
+  if (status !== 0) return null
+
+  const names = (await worker.listDir('/frames'))
+    .map(entry => entry.name)
+    .filter(name => name.endsWith('.jpg'))
+    .sort()
+  if (!names.length) return null
+
+  const frames = []
+  for (const name of names) {
+    const path = '/frames/' + name
+    const data = await worker.readFile(path)
+    await worker.deleteFile(path)
+    frames.push(new Blob([data], { type: 'image/jpeg' }))
+    onProgress('Extracting frames…', 60 + Math.round(20 * frames.length / names.length))
+  }
+  const first = await createImageBitmap(frames[0])
+  const { width, height } = first
+  first.close()
+  return { frames, width, height }
+}
+
+// Keep browser decoding available for codecs or devices the bundled worker can't handle
+async function captureVideoFrames(file, fps, onProgress) {
   const url = URL.createObjectURL(file)
+  const video = document.createElement('video')
+  video.muted = true
+  video.playsInline = true
 
-  // --- load metadata from a throwaway video element ---
-  // NOTE: do NOT set crossOrigin on blob URLs — blob URLs are same-origin by definition
-  // else WebKitGTK (Linux/Tauri) treats the blob as a CORS fetch, which breaks seeking
-  const metaVideo = document.createElement('video')
-  metaVideo.src = url
-  metaVideo.muted = true
-  metaVideo.playsInline = true
-  await new Promise((res, rej) => {
-    const timer = setTimeout(() => rej(new Error('Video metadata load timed out — the file may use an unsupported codec')), 15000)
-    metaVideo.addEventListener('loadedmetadata', () => { clearTimeout(timer); res() }, { once: true })
-    metaVideo.addEventListener('error',           () => { clearTimeout(timer); rej(new Error('Video metadata load failed')) }, { once: true })
-  })
-  const duration = metaVideo.duration
-  const w = metaVideo.videoWidth
-  const h = metaVideo.videoHeight
-  metaVideo.src = '' // release the metadata decoder slot
-
-  // --- build the full list of frame timestamps upfront ---
-  const step = 1 / fps
-  const allTimestamps = []
-  for (let t = 0; t <= duration && allTimestamps.length < maxFrames; t += step) {
-    allTimestamps.push(t)
-  }
-  if (!allTimestamps.length) {
-    URL.revokeObjectURL(url)
-    throw new Error('No frames could be extracted — the video may use an unsupported codec on this platform')
-  }
-
-  // --- split timestamps into WORKER_COUNT contiguous chunks ---
-  // Contiguous chunks = each worker seeks forward through its section,
-  // which is faster than random-access seeking across the whole timeline.
-  const numWorkers = Math.min(WORKER_COUNT, allTimestamps.length)
-  const chunkSize  = Math.ceil(allTimestamps.length / numWorkers)
-  const chunks     = []
-  for (let i = 0; i < allTimestamps.length; i += chunkSize) {
-    chunks.push(
-      allTimestamps.slice(i, i + chunkSize).map((ts, j) => ({ ts, globalIndex: i + j }))
-    )
-  }
-
-  // results[globalIndex] = blob — keeps frames in the correct order regardless of
-  // which worker finishes first.
-  const results = new Array(allTimestamps.length).fill(null)
-  let framesCompleted = 0
-
-  // Each chunk runs on its own video + canvas pair, seeking forward through its timestamps.
-  const extractChunk = async (chunk) => {
-    const video = document.createElement('video')
-    video.src = url
-    video.muted = true
-    video.playsInline = true
-    const canvas = document.createElement('canvas')
-    canvas.width  = w
-    canvas.height = h
-    const ctx = canvas.getContext('2d')
-
-    // Wait for this worker's video to be ready before seeking
-    await new Promise((res, rej) => {
-      const timer = setTimeout(() => rej(new Error('Video metadata load timed out — the file may use an unsupported codec')), 15000)
-      video.addEventListener('loadedmetadata', () => { clearTimeout(timer); res() }, { once: true })
-      video.addEventListener('error',           () => { clearTimeout(timer); rej(new Error('Video load failed')) }, { once: true })
+  function waitFor(event) {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => finish(new Error('Video decoding timed out')), 15000)
+      const fail = () => finish(new Error('Could not decode the video'))
+      const ready = () => finish()
+      function finish(error) {
+        clearTimeout(timer)
+        video.removeEventListener(event, ready)
+        video.removeEventListener('error', fail)
+        if (error) reject(error)
+        else resolve()
+      }
+      video.addEventListener(event, ready)
+      video.addEventListener('error', fail)
     })
-
-    for (const { ts, globalIndex } of chunk) {
-      video.currentTime = ts
-      // Wait for seek — timeout guards against WebKitGTK/GStreamer silently dropping seeked events -H.A.
-      await new Promise((res, rej) => {
-        const timer = setTimeout(() => { cleanup(); rej(new Error('Seek timed out — the video may use an unsupported codec on this platform')) }, 10000)
-        const onSeeked = () => { clearTimeout(timer); res(); cleanup() }
-        const onError  = () => { clearTimeout(timer); rej(new Error('Seek failed')); cleanup() }
-        const cleanup  = () => {
-          video.removeEventListener('seeked', onSeeked)
-          video.removeEventListener('error',  onError)
-        }
-        video.addEventListener('seeked', onSeeked, { once: true })
-        video.addEventListener('error',  onError,  { once: true })
-      })
-
-      // Some browsers need a render tick before drawImage reflects the new frame
-      await sleep(0)
-
-      ctx.drawImage(video, 0, 0, w, h)
-      const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.9))
-      results[globalIndex] = blob
-      framesCompleted++
-      onProgress('Extracting frames…', Math.min(80, Math.round((framesCompleted / allTimestamps.length) * 80)))
-    }
-
-    video.src = '' // release this worker's decoder slot
   }
 
-  // Run all chunks concurrently — 4 seeks in flight at once
-  await Promise.all(chunks.map(extractChunk))
-  URL.revokeObjectURL(url)
+  try {
+    video.src = url
+    await waitFor('loadedmetadata')
+    const { duration, videoWidth: width, videoHeight: height } = video
+    if (!Number.isFinite(duration) || duration <= 0 || !width || !height) throw new Error('Invalid video metadata')
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    const count = Math.max(1, Math.round(duration * fps))
+    const frames = []
+    for (let i = 0; i < count; i++) {
+      // On Android, seeked can fire while the previous frame is still visible
+      const presented = video.requestVideoFrameCallback && new Promise(resolve => {
+        const id = video.requestVideoFrameCallback(() => {
+          clearTimeout(timer)
+          resolve()
+        })
+        // Seeking into the same source frame may not trigger another callback
+        const timer = setTimeout(() => {
+          video.cancelVideoFrameCallback(id)
+          resolve()
+        }, 300)
+      })
+      // Seek just inside the frame to avoid rounding back to the previous one
+      video.currentTime = Math.min(i / fps + 0.001, duration)
+      await waitFor('seeked')
+      await presented
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      ctx.drawImage(video, 0, 0)
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+      if (!blob) throw new Error('Could not capture a video frame')
+      frames.push(blob)
+      onProgress('Extracting frames…', Math.round(80 * frames.length / count))
+    }
+    return { frames, width, height }
+  } finally {
+    video.removeAttribute('src')
+    video.load()
+    URL.revokeObjectURL(url)
+  }
+}
 
-  const frames = results.filter(Boolean)
-  if (!frames.length) throw new Error('No frames could be extracted — the video may use an unsupported codec on this platform')
-  return { frames, width: w, height: h, duration, fps }
+async function extractFramesFromMp4(file, { fps, onProgress }) {
+  const result = await new Promise(resolve => runVideoWorker(file, worker => {
+    worker.on('progress', ({ progress }) => {
+      if (progress > 0 && progress <= 1) onProgress('Decoding video…', 5 + Math.round(55 * progress))
+    })
+    return decodeVideoFrames(worker, fps, onProgress)
+  }, resolve, 120000))
+  return result || captureVideoFrames(file, fps, onProgress)
 }
 
 async function mp4ToWickFileBlob({ mp4File, fps = DEFAULT_FPS, projectName = 'Imported Video', onProgress = () => {} }) {
     onProgress('Extracting…', 5)
 
-    // Run audio decoding and frame extraction in parallel.
-    // decodeAudioData is async (browser audio subsystem) and won't block the seek loop.
-    // The WAV encoding itself runs in a dedicated worker thread (see _encodeWavInWorker).
+    // Decode audio separately so its duration doesn't add video frames
     const audioPromise  = extractAudioWavFromMp4(mp4File).catch(() => null)
     const framesPromise = extractFramesFromMp4(mp4File, { fps, onProgress })
 
