@@ -18,6 +18,7 @@
  */
 
 import React, { useEffect } from 'react';
+import { isMobile } from 'react-device-detect';
 import ErrorBoundary from './Util/ErrorBoundary';
 import { Slide } from 'react-toastify';
 import { ToastContainer } from 'react-toastify';
@@ -56,6 +57,7 @@ export default function EditorWrapper(props) {
                 rtl={false}
                 pauseOnFocusLoss
                 draggable
+                draggablePercent={25}
                 pauseOnHover
                 icon={false} />
             <GlobalHotKeys
