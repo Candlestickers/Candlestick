@@ -102,6 +102,7 @@ class AssetLibrary extends Component {
           <ActionButton
             color="upload"
             action={this.openBuiltinAssetLibrary}
+            useClickEvent
             id="button-asset-builtin"
             icon="add"
             tooltip="Add Builtin Asset" />

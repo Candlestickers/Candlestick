@@ -48,15 +48,14 @@ class BuiltinLibrary extends Component {
       <WickModal
       open={this.props.open}
       toggle={this.props.toggle}
-      className="modal-body welcome-modal-body"
-      overlayClassName="modal-overlay welcome-modal-overlay">
+      className="builtin-library-modal">
         <div className='builtin-library'>
           <div className="builtin-library-modal-title">
             Builtin Library (Beta)
           </div>
           <TabbedInterface tabNames={["Clips", "Sounds"]} >
-            <div className="builtin-library-asset-grid">{wickobjects.assets.map(this.renderBuiltinAsset)}</div>
-            <div className="builtin-library-asset-grid">{sounds.assets.map(this.renderSoundAsset)}</div>
+            <div key="clips" className="builtin-library-asset-grid">{wickobjects.assets.map(this.renderBuiltinAsset)}</div>
+            <div key="sounds" className="builtin-library-asset-grid">{sounds.assets.map(this.renderSoundAsset)}</div>
           </TabbedInterface>
         </div>
       </WickModal>
@@ -147,6 +146,7 @@ class BuiltinLibrary extends Component {
         :
           <ActionButton
             className="add-as-asset-button"
+            useClickEvent
             action={() => {
               this.createWickAsset(asset);
             }}
@@ -188,6 +188,7 @@ class BuiltinLibrary extends Component {
         :
           <ActionButton
             className="add-as-asset-button"
+            useClickEvent
             action={() => {
               this.createWickAsset(asset);
             }}
