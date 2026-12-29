@@ -2459,6 +2459,52 @@ class EditorCore extends Component {
         });
     }
 
+    insertImageFromOpen = async (file, type) => {
+        const project = this.project;
+        const layer = project.activeLayer;
+        if (!layer || !project.canDraw) {
+            this.toast('Choose a visible, unlocked layer to add an image.', 'warning');
+            return;
+        }
+
+        const frame = project.activeFrame;
+        const position = project.activeTimeline.playheadPosition;
+        let src;
+        try {
+            // Decode before changing the project so a bad file leaves no broken asset
+            src = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reader.onabort = reject;
+                reader.readAsDataURL(type === file.type ? file : file.slice(0, file.size, type));
+            });
+            const image = new Image();
+            image.src = src;
+            await image.decode();
+        } catch {
+            this.toast(`Could not read ${file.name} as an image.`, 'error');
+            return;
+        }
+
+        if (this.project !== project || this.state.previewPlaying || project.activeLayer !== layer ||
+            !project.canDraw || project.activeFrame !== frame || project.activeTimeline.playheadPosition !== position) {
+            this.toast('The timeline changed. Open the image again to place it here.', 'warning');
+            return;
+        }
+
+        let asset = project.getAssets('Image').find(item => !item.isGifImage && item.src === src);
+        if (!asset) {
+            asset = new window.Wick.ImageAsset({ filename: file.name, src });
+            project.addAsset(asset);
+        }
+        const path = window.Wick.Path.createImagePathSync(asset);
+        const center = project.view.paper.view.center;
+        (frame || layer.insertBlankFrame(position)).addPath(path);
+        path.x = center.x;
+        path.y = center.y;
+        this.projectDidChange({ actionName: 'Insert Image' });
+    }
+
     handleWickFileLoad = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
@@ -2474,6 +2520,23 @@ class EditorCore extends Component {
                 return this.openProjectWithConfirmation(file);
             }
             if (mobileMenu) this.closeActiveModal();
+
+            if (mobileMenu || mobileToolbar) {
+                // Some file providers only supply the extension
+                let type = file.type;
+                if (!type || type === 'application/octet-stream') {
+                    const extension = file.name.match(/\.(png|jpe?g|webp|gif|svg)$/i)?.[1].toLowerCase();
+                    if (extension) type = `image/${extension}`;
+                }
+                if (type === 'image/jpg') type = 'image/jpeg';
+                if (window.Wick.ImageAsset.getValidMIMETypes().includes(type)) {
+                    return this.insertImageFromOpen(file, type);
+                }
+                if (type.startsWith('image/')) {
+                    this.toast('Open supports PNG, JPEG and WebP images. For GIF or SVG, use the Asset Library.', 'warning');
+                    return;
+                }
+            }
         }
 
         // if file is a PDF, handle differently

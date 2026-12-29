@@ -269,8 +269,10 @@ class Editor extends EditorCore {
         }
 
         // Wick Project File Input
+        const openTypes = ['.zip', '.wick', 'video/*', '.pdf'];
+        if (isMobile) openTypes.push(...window.Wick.ImageAsset.getValidMIMETypes());
         this.openProjectFileFromClient = window.createFileInput({
-            accept: '.zip, .wick, video/*, .pdf',
+            accept: openTypes.join(', '),
             onChange: this.handleWickFileLoad,
         });
 
