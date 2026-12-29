@@ -17,6 +17,15 @@ export default function DeleteCopyPaste ({ project, editorActions, previewPlayin
     const isLastLayer = selection.getSelectedObject() instanceof window.Wick.Layer &&
         project.activeTimeline.layers.length === 1;
 
+    function canPaste() { // helps tell when to show the paste option on mobile -H.A.
+        if (project.activeTool.name !== 'cursor') return false;
+        if (localStorage.getItem('CandleClipboardMode') === 'device') return true;
+
+        // Avoid parsing large copied selections on every render
+        const data = localStorage.getItem(window.Wick.Clipboard.LOCALSTORAGE_KEY);
+        return !!data && data !== '[]';
+    }
+
     function renderButton({ action, icon, tooltip }, disabled = false) {
         // Wait for the click so a tap on Delete can't also hit Paste as the row shrinks.
         return (
@@ -41,7 +50,7 @@ export default function DeleteCopyPaste ({ project, editorActions, previewPlayin
                 {renderButton(editorActions.redo, !canRedo)}
                 {hasSelection && !isLastLayer && renderButton(editorActions.delete)}
                 {hasSelection && renderButton(editorActions.copy)}
-                {project.activeTool.name === 'cursor' && renderButton(editorActions.paste)}
+                {canPaste() && renderButton(editorActions.paste)}
             </div>
         </div>
     );
