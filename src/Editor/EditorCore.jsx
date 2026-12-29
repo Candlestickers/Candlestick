@@ -2635,6 +2635,7 @@ class EditorCore extends Component {
             videoProject.height = height;
             videoProject.framerate = extractedFps;
             videoProject.name = projectName;
+            videoProject.recenter();
             this.projectDidChange({ actionName: 'Adjusted settings based on MP4' });
 
             // Await placement and audio so any failure goes through the same recovery path.
