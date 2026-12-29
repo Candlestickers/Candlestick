@@ -185,7 +185,7 @@ class Editor extends EditorCore {
             outlinerPoppedOut: false,
             inspectorSize: 250,
             timelineSize: 175,
-            mobilePanelCollapsed: false,
+            mobilePanelCollapsed: true,
             assetLibrarySize: 150,
             consoleLogs: [],
             warningModalInfo: {

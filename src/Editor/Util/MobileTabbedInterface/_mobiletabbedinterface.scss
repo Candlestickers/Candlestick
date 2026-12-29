@@ -24,6 +24,7 @@ $header-height: 42px;
 // Leave the resizable split intact so reopening restores the same panel height -H.A.
 .reflex-container.mobile-panel-collapsed {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) $header-height;
 
     > .mobile-reflex-splitter {
