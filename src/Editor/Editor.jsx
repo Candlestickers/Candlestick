@@ -164,7 +164,7 @@ class Editor extends EditorCore {
         // Set path for engine dependencies
         window.Wick.resourcepath = 'corelibs/wick-engine/';
 
-        // Mobile uses a canvas button to exit the current clip
+        // Mobile uses a canvas button to navigate clip timelines
         if (isMobile) window.Wick.GUIElement.BREADCRUMBS_HEIGHT = 0;
 
         // "Live" editor states
@@ -1195,14 +1195,34 @@ class Editor extends EditorCore {
         })
     }
 
+    renderTimelineButton = () => {
+        if (!isMobile || this.state.previewPlaying) return null;
+
+        const selected = this.project.selection.getSelectedObject();
+        const canEnter = selected instanceof window.Wick.Clip && !!selected.timeline;
+        const clip = canEnter ? selected : this.project.focus;
+        if (!clip || clip.isRoot) return null;
+
+        const name = clip.identifier || clip.classname;
+        return (
+            <button
+                type="button"
+                className="wick-button canvas-timeline-button"
+                aria-label={`${canEnter ? 'Enter' : 'Exit'} ${name} timeline`}
+                onClick={canEnter ? this.focusTimelineOfSelectedObject : this.focusTimelineOfParentClip}>
+                {!canEnter && <img className="timeline-back-icon" src={backIcon} alt="" />}
+                <img src={timelineIconActive} height="20" alt="" />
+                <span>{name}</span>
+            </button>
+        );
+    }
+
     render = () => {
         // Create some references to the project and editor to make debugging in the console easier:
         window.project = this.project;
         window.editor = this;
 
         let renderSize = this.getRenderSize();
-        const activeClip = isMobile && !this.state.previewPlaying && this.project.focus;
-        const timelineName = activeClip && !activeClip.isRoot && (activeClip.identifier || activeClip.classname);
 
         return (
             <DndProvider backend={HTML5Backend}>
@@ -1296,16 +1316,7 @@ class Editor extends EditorCore {
                                                                 />
                                                             </ResizeTrigger>
 
-                                                            {timelineName &&
-                                                                <button
-                                                                    type="button"
-                                                                    className="wick-button exit-timeline-button"
-                                                                    aria-label={`Exit ${timelineName} timeline`}
-                                                                    onClick={this.focusTimelineOfParentClip}>
-                                                                    <img src={backIcon} alt="" />
-                                                                    <img src={timelineIconActive} height="20" alt="" />
-                                                                    <span>{timelineName}</span>
-                                                                </button>}
+                                                            {this.renderTimelineButton()}
                                                             <CanvasTransforms
                                                                 onionSkinEnabled={this.project.onionSkinEnabled}
                                                                 toggleOnionSkin={this.toggleOnionSkin}

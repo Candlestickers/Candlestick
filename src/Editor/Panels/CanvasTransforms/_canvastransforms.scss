@@ -20,7 +20,7 @@ $canvas-transforms-size: 40px;
   border-bottom-right-radius: 0px;
 }
 
-.exit-timeline-button {
+.canvas-timeline-button {
   position: absolute;
   left: 12px;
   bottom: 14px;
@@ -34,7 +34,7 @@ $canvas-transforms-size: 40px;
   font: 700 16px/1 'Nunito Sans', sans-serif;
   touch-action: manipulation;
 
-  img:first-child {
+  .timeline-back-icon {
     padding-right: 7px;
     border-right: 1px solid rgba(white, .35);
   }
