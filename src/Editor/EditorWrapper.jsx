@@ -68,6 +68,7 @@ export default function EditorWrapper(props) {
                 <ModalHandler
                     getRenderSize={props.editor.getRenderSize}
                     activeModalName={props.editor.state.activeModalName}
+                    videoPrompt={props.editor.state.videoPrompt}
                     openModal={props.editor.openModal}
                     closeActiveModal={props.editor.closeActiveModal}
                     queueModal={props.editor.queueModal}

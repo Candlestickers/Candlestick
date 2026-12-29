@@ -1097,22 +1097,17 @@ class EditorCore extends Component {
         return false;
     }
 
-    promptForVideoFPS = (file) => {
-        const defaultFPS = Math.min(60, this.project.framerate);
-        // Android's prompt leaves the input empty even when a default is provided.
-        const input = window.prompt(
-            `Enter FPS for ${file.name} (1–60). Leave blank for ${defaultFPS} FPS.`,
-            String(defaultFPS)
-        );
-        if (input === null) return null;
-        if (!input.trim()) return defaultFPS;
-
-        const fps = Number(input);
-        if (!Number.isFinite(fps)) {
-            this.toast('Enter a number between 1 and 60 for FPS.', 'warning');
-            return null;
-        }
-        return Math.max(1, Math.min(60, fps));
+    promptForVideoFPS = async (file, asAsset = false) => {
+        if (this.state.videoPrompt || this._openingVideo) return null;
+        const project = this.project;
+        this.flushAutosave();
+        const fps = await new Promise(resolve => this.setState({
+            activeModalName: 'VideoFPS',
+            videoPrompt: { file, asAsset, resolve },
+        }));
+        this.setState({ videoPrompt: null });
+        if (this.state.activeModalName === 'VideoFPS') this.closeActiveModal();
+        return this.project === project ? fps : null;
     }
 
     /**
@@ -1121,7 +1116,7 @@ class EditorCore extends Component {
      * @param {File[]} rejectedFiles - Files uploaded by user with unsupported MIME types.
      * @param {object} options - optional flags. Can include "create", which if true will create an instance of the object on the canvas.
      */
-    createAssets = (acceptedFiles, rejectedFiles, options) => {
+    createAssets = async (acceptedFiles, rejectedFiles, options) => {
         if (!options) options = {};
 
         // Videos show their own progress only after the FPS prompt is confirmed.
@@ -1154,11 +1149,11 @@ class EditorCore extends Component {
                 });
             } else if (acceptedFiles[i].type.startsWith('video/')) {
                 const mp4File = acceptedFiles[i];
-                const fps = this.promptForVideoFPS(mp4File);
+                const fps = await this.promptForVideoFPS(mp4File, true);
                 if (fps === null) continue;
                 const mp4ToastID = this.toast(`Importing ${mp4File.name}…`, 'info', { autoClose: false });
                 this.showWaitOverlay();
-                this.importMP4AsAsset({
+                await this.importMP4AsAsset({
                     file: mp4File,
                     fps,
                     onProgress: (msg, p) => this.updateToast(mp4ToastID, { text: `${msg} (${Math.round(p || 0)}%)` }),
@@ -2598,8 +2593,7 @@ class EditorCore extends Component {
             return;
         }
 
-        if (this._openingVideo) return;
-        const fps = this.promptForVideoFPS(file);
+        const fps = await this.promptForVideoFPS(file);
         if (fps === null) return;
 
         const original = this.project;
