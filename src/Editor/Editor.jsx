@@ -610,9 +610,9 @@ class Editor extends EditorCore {
             codeEditorWindowProperties: this.getDefaultCodeEditorProperties(),
         });
 
-        // re-render project to avoid incorrect pan
+        // Keep the current zoom and pan when a phone or tablet changes orientation
         this.project.view.render();
-        this.recenterCanvas();
+        if (!isMobile) this.recenterCanvas();
     }
 
     getDefaultCodeEditorProperties = () => {
