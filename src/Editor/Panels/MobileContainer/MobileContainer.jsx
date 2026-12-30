@@ -96,14 +96,10 @@ class MobileContainer extends Component {
 
     onTabSelect = selectedTab => {
         if (this.props.sideTabBar) {
-            if (selectedTab === 'timeline') {
-                this.props.onTogglePanel();
-            } else {
-                this.setState(state => ({
-                    selectedTab,
-                    sideCollapsed: selectedTab === state.selectedTab && !state.sideCollapsed,
-                }));
-            }
+            this.setState(state => ({
+                selectedTab,
+                sideCollapsed: selectedTab === state.selectedTab && !state.sideCollapsed,
+            }));
             return;
         }
         if (selectedTab === this.state.selectedTab || this.props.collapsed) {
@@ -212,6 +208,7 @@ class MobileContainer extends Component {
         const renderPanel = (labels, active, hidden, vertical = false) => (
             <MobileTabbedInterface className={vertical ? 'mobile-side-panel' : 'mobile-container'}
                 vertical={vertical}
+                tabStrip={vertical && this.props.tabStrip}
                 selectedTab={active}
                 collapsed={hidden}
                 onTabSelect={this.onTabSelect}
@@ -224,7 +221,7 @@ class MobileContainer extends Component {
         const sideTabs = availableTabs.filter(label => label !== 'timeline');
         return (
             <>
-                {renderPanel(['timeline'], 'timeline', collapsed)}
+                {this.renderTimeline(this.props)}
                 {createPortal(renderPanel(sideTabs, selectedTab, sideCollapsed, true), sideTabBar)}
             </>
         );

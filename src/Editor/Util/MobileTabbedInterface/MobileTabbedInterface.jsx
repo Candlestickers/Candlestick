@@ -18,6 +18,7 @@
  */
 
 import React, { Component } from 'react';
+import { createPortal } from 'react-dom';
 
 import './_mobiletabbedinterface.scss';
 
@@ -94,7 +95,7 @@ class MobileTabbedInterface extends Component {
     render() {
         return (
             <div className={classNames("mobile-tabbed-interface", this.props.className)}>
-                {this.renderTabs()}
+                {this.props.tabStrip ? createPortal(this.renderTabs(), this.props.tabStrip) : this.renderTabs()}
                 <div className={classNames("mobile-tabbed-interface-body", this.props.bodyClassName)} hidden={this.props.collapsed}>
                     {this.props.children[this.props.tabs.map((tab) => tab.label).indexOf(this.selectedTab)]}
                 </div>

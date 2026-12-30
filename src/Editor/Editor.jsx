@@ -671,6 +671,8 @@ class Editor extends EditorCore {
 
     setMobileTabBar = element => this.setState({ mobileTabBar: element });
 
+    setMobileTabStrip = element => this.setState({ mobileTabStrip: element });
+
     onResize = (e) => {
         this.project.view.resize();
         this.project.guiElement.draw();
@@ -1320,6 +1322,16 @@ class Editor extends EditorCore {
                                                                 />
                                                             </ResizeTrigger>
 
+                                                            {this.isMobileLandscape && !this.state.previewPlaying &&
+                                                                <button type="button" className="mobile-timeline-tab"
+                                                                    aria-label="Timeline" aria-controls="animation-timeline-container"
+                                                                    aria-expanded={!this.state.mobilePanelCollapsed}
+                                                                    onClick={this.toggleMobilePanel}>
+                                                                    <img src={timelineIconActive} alt="" />
+                                                                </button>}
+                                                            {this.isMobileLandscape &&
+                                                                <div className="mobile-side-tab-strip" ref={this.setMobileTabStrip}
+                                                                    inert={this.state.previewPlaying ? '' : undefined} />}
                                                             {this.renderTimelineButton()}
                                                             {!this.state.previewPlaying &&
                                                                 <FrameControls project={this.project} projectDidChange={this.projectDidChange} />}
@@ -1389,6 +1401,7 @@ class Editor extends EditorCore {
                                                         && <MobileContainer
                                                             ref={this.mobileContainer}
                                                             sideTabBar={this.isMobileLandscape && this.state.mobileTabBar}
+                                                            tabStrip={this.state.mobileTabStrip}
                                                             collapsed={this.state.mobilePanelCollapsed}
                                                             onTogglePanel={this.toggleMobilePanel}
                                                             activeTool={this.getActiveTool().name}
