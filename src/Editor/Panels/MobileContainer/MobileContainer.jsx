@@ -196,6 +196,7 @@ class MobileContainer extends Component {
         };
         return (
             <MobileTabbedInterface className="mobile-container"
+                sideTabBar={this.props.sideTabBar}
                 selectedTab={this.state.selectedTab}
                 collapsed={this.props.collapsed}
                 onTabSelect={this.onTabSelect}

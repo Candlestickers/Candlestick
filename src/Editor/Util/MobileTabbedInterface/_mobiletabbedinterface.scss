@@ -64,28 +64,62 @@ $header-height: 42px;
 .mobile-tabbed-interface-main-tab.selected {
     min-height: $header-height;
     transition: .4s;
-    border-top: 4px solid $wick-green; 
+    border: solid $wick-green;
+    border-width: 4px 0 0;
 }
 
 .mobile-tabbed-interface-main-tab.selected.mobile-timeline-tab {
-    border-top: 4px solid $timeline-red; 
+    border-color: $timeline-red;
 }
 
 .mobile-tabbed-interface-main-tab.selected.mobile-inspector-tab {
-    border-top: 4px solid $inspector-teal; 
+    border-color: $inspector-teal;
 }
 
 .mobile-tabbed-interface-main-tab.selected.mobile-code-tab {
-    border-top: 4px solid $code-pink; 
+    border-color: $code-pink;
 }
 
 .mobile-tabbed-interface-main-tab.selected.mobile-brush-tab,
 .mobile-tabbed-interface-main-tab.selected.mobile-shapes-tab {
-    border-top-color: $tool-purple;
+    border-color: $tool-purple;
 }
 
 .mobile-tabbed-interface-main-tab.selected.mobile-asset-tab {
-    border-top: 4px solid $asset-green; 
+    border-color: $asset-green;
+}
+
+// Keep the timeline icon clear of the bottom gesture bar
+.mobile-landscape .mobile-timeline-tab {
+    text-align: left;
+    padding-left: 16px;
+}
+
+.mobile-side-tabs {
+    flex: 0 0 $header-height;
+    background: $mobile-panel-background;
+
+    &[inert] {
+        opacity: .5;
+        pointer-events: none;
+    }
+
+    .mobile-tabbed-interface-main-tab-container {
+        height: 100%;
+        flex-direction: column;
+    }
+
+    .mobile-tabbed-interface-main-tab {
+        flex: 1;
+        width: 36px;
+        padding: 0;
+        border-radius: 5px 0 0 5px;
+
+        &.selected {
+            width: 100%;
+            border-width: 0 0 0 4px;
+        }
+    }
 }
 
 .mobile-tabbed-interface-icon {

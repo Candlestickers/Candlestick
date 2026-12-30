@@ -669,6 +669,8 @@ class Editor extends EditorCore {
         this.setState(state => ({ mobilePanelCollapsed: !state.mobilePanelCollapsed }), this.onResize);
     }
 
+    setMobileTabBar = element => this.setState({ mobileTabBar: element });
+
     onResize = (e) => {
         this.project.view.resize();
         this.project.guiElement.draw();
@@ -1386,6 +1388,7 @@ class Editor extends EditorCore {
                                                     {renderSize === "small"
                                                         && <MobileContainer
                                                             ref={this.mobileContainer}
+                                                            sideTabBar={this.isMobileLandscape && this.state.mobileTabBar}
                                                             collapsed={this.state.mobilePanelCollapsed}
                                                             onTogglePanel={this.toggleMobilePanel}
                                                             activeTool={this.getActiveTool().name}
@@ -1452,6 +1455,9 @@ class Editor extends EditorCore {
                                             </ReflexElement>
                                         </ReflexContainer>
                                     </div>
+                                    {this.isMobileLandscape &&
+                                        <div className="mobile-side-tabs" ref={this.setMobileTabBar}
+                                            inert={this.state.previewPlaying ? '' : undefined} />}
                                 </ReflexElement>
 
                                 {/* Right Sidebar */}

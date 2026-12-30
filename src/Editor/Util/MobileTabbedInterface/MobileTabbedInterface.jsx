@@ -18,6 +18,7 @@
  */
 
 import React, { Component } from 'react';
+import { createPortal } from 'react-dom';
 
 import './_mobiletabbedinterface.scss';
 
@@ -65,16 +66,17 @@ class MobileTabbedInterface extends Component {
     /**
      * Renders the selectable tab bar.
      */
-    renderTabs = () => {
+    renderTabs = (tabs, vertical = false) => {
         return (
-            <div role="tablist" className="mobile-tabbed-interface-main-tab-container">
-                {this.props.tabs.map( (tab, i) => 
+            <div role="tablist" aria-orientation={vertical ? 'vertical' : 'horizontal'}
+                className="mobile-tabbed-interface-main-tab-container">
+                {tabs.map(tab =>
                     <button
                     role="tab"
                     aria-label={tab.label}
                     aria-selected={this.selectedTab === tab.label}
                     aria-expanded={this.selectedTab === tab.label && !this.props.collapsed}
-                    key={`tab-${tab.label}-${i}`}
+                    key={tab.label}
                     className={classNames("mobile-tabbed-interface-main-tab", 
                                           "mobile-"+tab.label+"-tab", 
                                           this.props.tabClassName, 
@@ -90,9 +92,11 @@ class MobileTabbedInterface extends Component {
     }
 
     render() {
+        const { tabs, sideTabBar } = this.props;
         return (
             <div className={classNames("mobile-tabbed-interface", this.props.className)}>
-                {this.renderTabs()}
+                {this.renderTabs(sideTabBar ? tabs.filter(tab => tab.label === 'timeline') : tabs)}
+                {sideTabBar && createPortal(this.renderTabs(tabs.filter(tab => tab.label !== 'timeline'), true), sideTabBar)}
                 <div className={classNames("mobile-tabbed-interface-body", this.props.bodyClassName)} hidden={this.props.collapsed}>
                     {this.props.children[this.props.tabs.map((tab) => tab.label).indexOf(this.selectedTab)]}
                 </div>
