@@ -33,7 +33,7 @@ Wick.GUIElement.Icons = class {
         return this._icons;
     }
 
-    static loadIcon (name, src) {
+    static loadIcon (name, src, color) {
         var forceLoadDummyIcon = Wick.GUIElement.Icons.dummyIcon;
 
         if(this.icons && this.icons[name]) {
@@ -41,8 +41,23 @@ Wick.GUIElement.Icons = class {
             return;
         }
 
-        this.icons[name] = new Image();
-        this.icons[name].src = src;
+        const icon = new Image();
+        this.icons[name] = icon;
+        if(color) {
+            // Tint once at load time and preserve the icon's transparency
+            icon.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = icon.naturalWidth;
+                canvas.height = icon.naturalHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(icon, 0, 0);
+                ctx.globalCompositeOperation = 'source-in';
+                ctx.fillStyle = color;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                this.icons[name] = canvas;
+            };
+        }
+        icon.src = src;
     }
 
     static getIcon (name) {
