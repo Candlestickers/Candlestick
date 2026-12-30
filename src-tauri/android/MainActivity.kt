@@ -18,8 +18,10 @@ import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVis
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
+import androidx.core.view.WindowInsetsControllerCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -29,6 +31,7 @@ class MainActivity : TauriActivity() {
     val barStyle = SystemBarStyle.dark(Color.TRANSPARENT)
     enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
     super.onCreate(savedInstanceState)
+    updateStatusBar(resources.configuration)
 
     // Apply system insets to the whole editor, including fixed menus and dialogs
     val content = findViewById<View>(android.R.id.content)
@@ -58,6 +61,23 @@ class MainActivity : TauriActivity() {
       insets.inset(safe.left, safe.top, safe.right, safe.bottom)
     }
     ViewCompat.requestApplyInsets(content)
+  }
+
+  override fun onConfigurationChanged(newConfig: Configuration) {
+    super.onConfigurationChanged(newConfig)
+    updateStatusBar(newConfig)
+  }
+
+  private fun updateStatusBar(config: Configuration) {
+    val controller = WindowCompat.getInsetsController(window, window.decorView)
+    // Match the editor's compact landscape layout
+    if (config.orientation == Configuration.ORIENTATION_LANDSCAPE && config.screenHeightDp < 600) {
+      controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+      controller.hide(Type.statusBars())
+    } else {
+      controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+      controller.show(Type.statusBars())
+    }
   }
 
   // Asset Library is the editor's only multi-file input. Preserve Tauri's request
