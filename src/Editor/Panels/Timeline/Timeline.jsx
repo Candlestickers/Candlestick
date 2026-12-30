@@ -17,7 +17,11 @@
  * along with Wick Editor.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { Component, useRef, useEffect } from 'react';
+import React, { Component, useRef, useEffect, useState } from 'react';
+import { onBackButtonPress } from '@tauri-apps/api/app';
+import { isAndroid } from '../../../tauri-android';
+import WickModal from 'Editor/Modals/WickModal/WickModal';
+import WickInput from 'Editor/Util/WickInput/WickInput';
 
 import { useDrop } from 'react-dnd';
 import DragDropTypes from 'Editor/DragDropTypes.js';
@@ -25,6 +29,7 @@ import DragDropTypes from 'Editor/DragDropTypes.js';
 import './_timeline.scss';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
+import iconRename from 'resources/timeline-icons/edit-filled.svg';
 import iconLock from 'resources/timeline-icons/locked.png';
 import iconUnlock from 'resources/timeline-icons/unlocked.png';
 import iconHidden from 'resources/timeline-icons/hidden.png';
@@ -105,6 +110,7 @@ class Timeline extends Component {
     if(project !== this.currentAttachedProject) {
       // Import icons into the timeline GUI.
       let Icons = window.Wick.GUIElement.Icons;
+      Icons.loadIcon('rename_layer', iconRename);
       Icons.loadIcon('hide_layer', iconShown);
       Icons.loadIcon('show_layer', iconHidden);
       Icons.loadIcon('lock_layer', iconUnlock);
@@ -147,6 +153,7 @@ class Timeline extends Component {
       <div id="animation-timeline-container" aria-label="Timeline" ref={dropRef}>
         { isOver && <div className="drag-drop-overlay" /> }
         <div id="animation-timeline" ref={this.canvasContainer} />
+        <RenameLayer project={this.props.project} projectDidChange={this.props.projectDidChange} />
       </div>
     );
   }
@@ -158,6 +165,54 @@ class Timeline extends Component {
   onProjectSoftModified = () => {
       this.props.project.view.render();
   }
+}
+
+function RenameLayer({ project, projectDidChange }) {
+  const { canvas } = project.guiElement;
+  const [layer, setLayer] = useState(null);
+  const [name, setName] = useState('');
+  const close = () => setLayer(null);
+
+  useEffect(() => {
+    const open = ({ detail }) => {
+      setName(detail.name || '');
+      setLayer(detail);
+    };
+    canvas.addEventListener('wickRenameLayer', open);
+    return () => canvas.removeEventListener('wickRenameLayer', open);
+  }, [canvas]);
+
+  useEffect(() => {
+    if (!layer || !isAndroid()) return;
+    const back = onBackButtonPress(close);
+    return () => { back.then(listener => listener.unregister()); };
+  }, [layer]);
+
+  if (!layer || layer.parentTimeline !== project.activeTimeline) return null;
+  const next = name.trim();
+  function rename(event) {
+    event.preventDefault();
+    if (!next) return;
+    if (next !== layer.name) {
+      layer.name = next;
+      projectDidChange({ actionName: 'Rename layer' });
+    }
+    close();
+  }
+
+  return (
+    <WickModal open toggle={close} className="simple-settings-modal-container" shouldCloseOnOverlayClick={false}>
+      <form onSubmit={rename} className="w-100">
+        <label className="settings-modal-title" htmlFor="layer-name">Rename Layer</label>
+        <WickInput id="layer-name" className="simple-settings-input px-2" type="text" value={name}
+          onChange={setName} autoFocus autoComplete="off" enterKeyHint="done" onFocus={e => e.target.select()} />
+        <div className="simple-settings-modal-footer">
+          <button type="button" className="wick-button action-button-gray mr-2" onClick={close}>Cancel</button>
+          <button type="submit" className="wick-button action-button-green" disabled={!next}>Rename</button>
+        </div>
+      </form>
+    </WickModal>
+  );
 }
 
 function TimelineDrop(props) {
