@@ -36,7 +36,7 @@ class MobileMenu extends Component {
         {text: "open", icon: "load-white", action: this.props.openProjectFileDialog, useClickEvent: true},
         {text: "export", icon: "export", action: () => this.props.openModal('ExportOptions')},
         {text: "settings", icon: "gear-white", action: () => this.props.openModal('SettingsModal'), useClickEvent: true},
-        {text: "about", icon: "mascotmarkwhite", action: () => this.props.openModal('EditorInfo')}];
+        {text: "about", icon: "mascotmarkwhite", action: () => this.props.openModal('EditorInfo'), useClickEvent: true}];
 
     return (
         <Modal
