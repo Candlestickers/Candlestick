@@ -201,13 +201,13 @@ class Toolbox extends Component {
     const tools = (
       <>
         {this.renderToolButtons()}
-        {colors && <ToolboxBreak/>}
+        <ToolboxBreak/>
         {colors}
       </>
     );
     const actions = (
       <>
-        {renderSize === 'large' && (colors || activeToolName === 'eraser') && <ToolboxBreak/>}
+        {renderSize === 'large' && <ToolboxBreak/>}
         <ToolSettings {...this.props} activeTool={activeToolName} />
         {this.renderCanvasActions(available)}
       </>
@@ -345,7 +345,7 @@ class Toolbox extends Component {
     const small = renderSize === 'small';
     const available = getCanvasActions(project, previewPlaying);
     const editSelection = activeToolName === 'cursor' && available.pathsOnly;
-    const showColors = editSelection || (!previewPlaying && colorTools.includes(activeToolName));
+    const showColors = !small || editSelection || (!previewPlaying && colorTools.includes(activeToolName));
     const colors = showColors && (small || editSelection
       ? <MobileToolColors key={activeToolName} {...this.props} editSelection={editSelection} />
       : this.renderColorPickers());

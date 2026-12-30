@@ -115,6 +115,13 @@
   }
 }
 
+// Leave room for the camera beside the frame and layer buttons
+@media (orientation: landscape) {
+  html.android-app .frame-control-row > div:first-child {
+    padding-left: clamp(0px, 50cqw - 172px, 44px);
+  }
+}
+
 #animation-timeline-container {
   height: floor(100%);
 }

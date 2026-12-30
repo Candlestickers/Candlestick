@@ -2,6 +2,7 @@ package com.candlestickers.dev
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PathMeasure
 import android.graphics.Rect
@@ -29,7 +30,7 @@ class MainActivity : TauriActivity() {
     enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
     super.onCreate(savedInstanceState)
 
-    // Inset the entire WebView so fixed menus and dialogs stay inside the editor too.
+    // Apply system insets to the whole editor, including fixed menus and dialogs
     val content = findViewById<View>(android.R.id.content)
     content.setBackgroundColor(Color.rgb(48, 48, 48))
     val flicker = if (Build.VERSION.SDK_INT >= 31) {
@@ -39,7 +40,11 @@ class MainActivity : TauriActivity() {
     } else null
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
       val safe = insets.getInsets(Type.systemBars() or Type.displayCutout() or Type.ime())
-      view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+      // Let the canvas and timeline extend behind the camera and gesture handle in landscape
+      val controls = if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        insets.getInsets(Type.tappableElement() or Type.ime())
+      } else safe
+      view.setPadding(controls.left, safe.top, safe.right, controls.bottom)
       if (Build.VERSION.SDK_INT >= 31 && flicker != null) {
         val bounds = flickerBounds(insets, safe.top)
         if (bounds == null) {
@@ -49,7 +54,7 @@ class MainActivity : TauriActivity() {
           view.overlay.add(flicker)
         }
       }
-      // Pass only the remaining insets to WebView to avoid double padding in CSS.
+      // Consume the full insets so WebView CSS doesn't add back the gesture padding
       insets.inset(safe.left, safe.top, safe.right, safe.bottom)
     }
     ViewCompat.requestApplyInsets(content)
