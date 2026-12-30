@@ -532,11 +532,16 @@ Wick.View.Project = class extends Wick.View {
   // --- end gestures ---
 
         // Connect all Wick Tools into the paper.js project
-        for (var toolName in this.model.tools) {
-            var tool = this.model.tools[toolName];
+        for (const toolName in this.model.tools) {
+            const tool = this.model.tools[toolName];
             tool.project = this.model;
             tool.on('canvasModified', (e, actionName) => {
                 this.applyChanges();
+                const selection = this.model.selection;
+                if (tool.isDrawingTool && selection.numObjects) {
+                    const frames = selection.getSelectedObjects('Frame');
+                    if (frames.length) selection.deselectMultipleObjects(frames);
+                }
                 this.fireEvent('canvasModified', e, actionName);
             });
             tool.on('canvasViewTransformed', (e) => {
