@@ -36,9 +36,11 @@
   bottom: 78px;
   left: 14px;
   right: 14px;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
+
+  > input + div { justify-self: end; }
 
   > div {
     display: flex;
@@ -68,6 +70,7 @@
   }
 
   input {
+    grid-column: 2;
     transform: translateY(calc(var(--lift) * 1.5));
     padding: 0;
     border: none;
@@ -90,6 +93,7 @@
     bottom: 68px;
     > div { gap: 6px; }
     .wick-button, input { width: 44px; height: 44px; }
+    input { font-size: 13px; }
   }
 }
 

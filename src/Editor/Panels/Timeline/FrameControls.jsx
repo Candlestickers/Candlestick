@@ -50,10 +50,20 @@ export default function FrameControls({ project, projectDidChange }) {
   if (!touch || !selection.numObjects) return null;
   const layers = selection.getSelectedObjects('Layer');
   if (layers.length === selection.numObjects) {
-    if (layers.length === activeTimeline.layers.length || layers.some(layer => layer.parentTimeline !== activeTimeline)) return null;
+    if (layers.some(layer => layer.parentTimeline !== activeTimeline)) return null;
+    const opacity = layers.every(layer => layer.opacity === layers[0].opacity)
+      ? Math.round(layers[0].opacity * 100) : '';
+
+    function setOpacity(percent) {
+      layers.forEach(layer => { layer.opacity = percent / 100; });
+      projectDidChange({ actionName: 'Set layer opacity' });
+    }
+
     return (
       <ControlRow label="Selected layers">
-        <LayerButtons project={project} layers={layers} projectDidChange={projectDidChange} />
+        {layers.length < activeTimeline.layers.length &&
+          <LayerButtons project={project} layers={layers} projectDidChange={projectDidChange} />}
+        <ControlInput label="Layer opacity" value={opacity} percent onChange={setOpacity} />
       </ControlRow>
     );
   }
@@ -79,32 +89,43 @@ export default function FrameControls({ project, projectDidChange }) {
     );
   }
 
-  function setLength(event) {
-    const input = event.target;
-    const value = /^\d+$/.test(input.value) ? Number(input.value) : 0;
-    input.value = length;
-    if (value > 0 && value !== length) {
-      apply({ length: value }, 'Set frame length');
-    }
-  }
-
   return (
     <ControlRow label="Selected frames">
       <div>
         {button('Move frames left', { move: -1 }, <MoveIcon left />, !canMoveLeft)}
         {button('Move frames right', { move: 1 }, <MoveIcon />)}
       </div>
-      <input key={length} aria-label="Frame length" defaultValue={length} placeholder="–"
-          inputMode="numeric" maxLength={5} enterKeyHint="done" onFocus={e => e.target.select()}
-          onBlur={setLength} onKeyDown={e => {
-            if (e.key === 'Escape') e.target.value = length;
-            if (e.key === 'Enter' || e.key === 'Escape') e.target.blur();
-          }} />
+      <ControlInput label="Frame length" value={length}
+          onChange={value => apply({ length: value }, 'Set frame length')} />
       <div>
         {button('Shrink frames', { resize: -1 }, <LengthIcon />, length === 1)}
         {button('Extend frames', { resize: 1 }, <LengthIcon plus />)}
       </div>
     </ControlRow>
+  );
+}
+
+function ControlInput({ label, value, percent, onChange }) {
+  const display = value === '' ? '' : value + (percent ? '%' : '');
+
+  function commit(event) {
+    const input = event.target;
+    const next = /^\d+$/.test(input.value) ? Number(input.value) : NaN;
+    input.value = display;
+    if (next !== value && (percent ? next >= 0 && next <= 100 : next > 0)) onChange(next);
+  }
+
+  return (
+    <input key={display} aria-label={label} defaultValue={display} placeholder={percent ? '–%' : '–'}
+        inputMode="numeric" maxLength={percent ? 3 : 5} enterKeyHint="done"
+        onFocus={e => {
+          e.target.value = value;
+          e.target.select();
+        }}
+        onBlur={commit} onKeyDown={e => {
+          if (e.key === 'Escape') e.target.value = value;
+          if (e.key === 'Enter' || e.key === 'Escape') e.target.blur();
+        }} />
   );
 }
 
