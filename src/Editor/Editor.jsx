@@ -164,8 +164,11 @@ class Editor extends EditorCore {
         // Set path for engine dependencies
         window.Wick.resourcepath = 'corelibs/wick-engine/';
 
-        // Mobile uses a canvas button to navigate clip timelines
-        if (isMobile) window.Wick.GUIElement.BREADCRUMBS_HEIGHT = 0;
+        if (isMobile) {
+            // Mobile uses a canvas button to navigate clip timelines
+            window.Wick.GUIElement.BREADCRUMBS_HEIGHT = 0;
+            window.Wick.Timeline.DEFAULT_FILL_GAPS_METHOD = 'blank_frames';
+        }
 
         // "Live" editor states
         this.project = null;

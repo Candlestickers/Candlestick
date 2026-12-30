@@ -31,8 +31,8 @@ import iconGapFillMenuBlankFrames from 'resources/timeline-icons/gapFillMenuBlan
 import iconGapFillMenuExtendFrames from 'resources/timeline-icons/gapFillMenuExtendFrames.png';
 
 class EditorSettings extends Component {
-  constructor () {
-    super();
+  constructor (props) {
+    super(props);
 
     this.state = {
       clipboardMode: localStorage.getItem('CandleClipboardMode') || 'wick',
@@ -43,7 +43,7 @@ class EditorSettings extends Component {
         const legacy = localStorage.getItem('wickEditorFrameSizeMode');
         return legacy === 'small' ? 50 : legacy === 'large' ? 150 : 100;
       })(),
-      fillGapsMethod: localStorage.getItem('wickEditorFillGapsMethod') || 'auto_extend',
+      fillGapsMethod: props.project.activeTimeline.fillGapsMethod,
     }
   }
 

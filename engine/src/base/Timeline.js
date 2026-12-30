@@ -32,7 +32,7 @@ Wick.Timeline = class extends Wick.Base {
 
         this._playing = true;
 
-        this._fillGapsMethod = localStorage.getItem('wickEditorFillGapsMethod') || "auto_extend";
+        this._fillGapsMethod = localStorage.getItem('wickEditorFillGapsMethod') || Wick.Timeline.DEFAULT_FILL_GAPS_METHOD;
         this._frameForced = false;
     }
 
@@ -508,3 +508,5 @@ Wick.Timeline = class extends Wick.Base {
         });
     }
 }
+
+Wick.Timeline.DEFAULT_FILL_GAPS_METHOD = 'auto_extend';
