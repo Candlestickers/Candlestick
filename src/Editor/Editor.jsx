@@ -1260,7 +1260,7 @@ class Editor extends EditorCore {
                                 {/* Middle Panel */}
                                 <ReflexElement {...this.resizeProps}>
                                     {/*Toolbox*/}
-                                    <div className={classNames("toolbox-container", { 'toolbox-container-medium': renderSize === 'medium' }, { 'toolbox-container-small': renderSize === 'small' })}>
+                                    <div className="toolbox-container">
                                         <DockedPanel showOverlay={this.state.previewPlaying}>
                                             <Toolbox
                                                 project={this.project}
@@ -1292,7 +1292,7 @@ class Editor extends EditorCore {
                                             />
                                         </DockedPanel>
                                     </div>
-                                    <div className={classNames("editor-canvas-timeline-panel", { 'editor-canvas-timeline-panel-medium': renderSize === 'medium' }, { 'editor-canvas-timeline-panel-small': renderSize === 'small' })}>
+                                    <div className="editor-canvas-timeline-panel">
                                         <ReflexContainer windowResizeAware={true} orientation="horizontal"
                                             className={classNames({ 'mobile-panel-collapsed': renderSize === 'small' && this.state.mobilePanelCollapsed })}>
                                             {/* Canvas and Popout Outliner */}

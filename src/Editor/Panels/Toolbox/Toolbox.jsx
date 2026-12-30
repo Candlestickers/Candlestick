@@ -18,6 +18,7 @@
  */
 
 import React, { Component } from 'react';
+import ResizeDetector from 'react-resize-detector';
 import './_toolbox.scss';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
@@ -34,6 +35,7 @@ import PopupMenu from 'Editor/Util/PopupMenu/PopupMenu';
 var classNames = require('classnames');
 
 const colorTools = ['brush', 'pencil', ...shapeTools, 'text', 'fillbucket'];
+const fullToolWidth = 9 * 36 + 19 + 63; // Nine tools, divider and color pickers
 
 function getCanvasActions(project, previewPlaying) {
   const selected = previewPlaying ? [] : project.selection.getSelectedObjects('Canvas');
@@ -198,28 +200,21 @@ class Toolbox extends Component {
 
   renderWideToolbox = (available, colors) => {
     const { renderSize, activeToolName } = this.props;
-    const tools = (
-      <>
-        {this.renderToolButtons()}
-        <ToolboxBreak/>
-        {colors}
-      </>
-    );
-    const actions = (
-      <>
-        {renderSize === 'large' && <ToolboxBreak/>}
-        <ToolSettings {...this.props} activeTool={activeToolName} />
-        {this.renderCanvasActions(available)}
-      </>
-    );
+    const medium = renderSize === 'medium';
     return (
       <div className={'tool-box tool-box-' + renderSize}>
-        {renderSize === 'medium' ? (
-          <>
-            <div className="medium-toolbox-row">{tools}</div>
-            <div className="medium-toolbox-row">{actions}</div>
-          </>
-        ) : <>{tools}{actions}</>}
+        <ResizeDetector handleHeight={false}>
+          {({ width, targetRef }) => (
+            <div className="toolbox-tools" ref={targetRef}>
+              {medium && width < fullToolWidth ? this.renderToolButtonsMobile() : this.renderToolButtons()}
+              <ToolboxBreak/>
+              {colors}
+            </div>
+          )}
+        </ResizeDetector>
+        {!medium && <ToolboxBreak/>}
+        {(!medium || !available.alignment) && <ToolSettings {...this.props} activeTool={activeToolName} />}
+        {this.renderCanvasActions(available)}
       </div>
     );
   }
