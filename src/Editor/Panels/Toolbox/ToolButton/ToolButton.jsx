@@ -46,12 +46,14 @@ class ToolButton extends Component {
         tooltip={this.props.tooltip}
         tooltipHotkey={shortcutTools.map(tool => this.getHotKey('activate-' + tool)).filter(Boolean).join(' / ')}
         action={this.props.action ? this.props.action : this.actionDefault}
+        disabled={this.props.disabled}
+        buttonProps={{ disabled: this.props.disabled }}
         useClickEvent={this.props.useClickEvent}
         secondaryAction={this.props.secondaryAction}
         tooltipPlace={this.props.tooltipPlace ? this.props.tooltipPlace : "bottom"}
         icon={icon}
         className="tool-button-select"
-        iconClassName={classNames("tool-button-icon", this.props.iconClassName)}
+        iconClassName={classNames("tool-button-icon", this.props.iconClassName, { disabled: this.props.disabled })}
         dropdown={this.props.dropdown}
         />
     )

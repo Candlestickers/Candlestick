@@ -26,15 +26,16 @@ import ToolboxBreak from './ToolboxBreak/ToolboxBreak';
 import ToolButton from './ToolButton/ToolButton';
 import ToolSettings from './ToolSettings/ToolSettings';
 import CanvasActions from './CanvasActions/CanvasActions';
+import { getEditActions } from '../DeleteCopyPaste/DeleteCopyPaste';
 import MobileToolColors from './MobileToolColors';
 import { shapeTools } from '../Inspector/InspectorShapes';
 import PopupMenu from 'Editor/Util/PopupMenu/PopupMenu';
 
 var classNames = require('classnames');
 
-const mobileColorTools = ['brush', 'pencil', ...shapeTools, 'text', 'fillbucket'];
+const colorTools = ['brush', 'pencil', ...shapeTools, 'text', 'fillbucket'];
 
-function mobileCanvasActions(project, previewPlaying) {
+function getCanvasActions(project, previewPlaying) {
   const selected = previewPlaying ? [] : project.selection.getSelectedObjects('Canvas');
   if (!selected.length) return {};
 
@@ -48,7 +49,7 @@ function mobileCanvasActions(project, previewPlaying) {
     if (backward && forward) break;
   }
 
-  // Text and images are also Wick paths, but aren't editable vector shapes.
+  // Text and images are also Wick paths, but aren't editable vector shapes
   const pathsOnly = selected.every(object => object.view.item instanceof window.paper.PathItem);
   const boolean = selected.length > 1 && !!project.activeFrame && pathsOnly;
   return { alignment: true, layers: backward || forward, backward, forward, boolean, more: true, pathsOnly };
@@ -110,11 +111,13 @@ class Toolbox extends Component {
     );
   }
 
-  renderToolButtonFromAction = (action) => {
+  renderToolButtonFromAction = (action, disabled = false) => {
     return (
       <ToolButton
       {...this.toolButtonProps}
       keyMap={this.props.keyMap}
+      disabled={disabled}
+      useClickEvent
       action={action.action}
       name={action.icon}
       tooltip={action.tooltip} />
@@ -179,114 +182,56 @@ class Toolbox extends Component {
     )
   }
 
-  renderCanvasActions = () => {
+  renderEditButtons = () => {
+    const { project, editorActions } = this.props;
+    const { canUndo, canRedo, canDelete, canCopy, canPaste } = getEditActions(project);
     return (
-      <div className="toolbox-actions-right-container">
-        <div className="toolbox-actions-right">
-
-
-          <div id="alignment-canvas-actions-popover-button">
-            {this.renderToolButtonFromAction(this.props.editorActions.showAlignmentCanvasActions)}
-
-          </div>
-
-          <div id="layers-canvas-actions-popover-button">
-            {this.renderToolButtonFromAction(this.props.editorActions.showLayersCanvasActions)}
-            
-          </div>
-
-          <div id="boolean-canvas-actions-popover-button">
-            {this.renderToolButtonFromAction(this.props.editorActions.showBooleanCanvasActions)}
-          
-          </div>
-
-          <div id="more-canvas-actions-popover-button">
-            {this.renderToolButtonFromAction(this.props.editorActions.showMoreCanvasActions)}
-          </div>
-
-          <CanvasActions {...this.props} />
-        
-        <ToolboxBreak/>
-
-        {this.renderToolButtonFromAction(this.props.editorActions.delete)}
-        {this.renderToolButtonFromAction(this.props.editorActions.copy)}
-        {this.renderToolButtonFromAction(this.props.editorActions.paste)}
-        {this.renderToolButtonFromAction(this.props.editorActions.undo)}
-        {this.renderToolButtonFromAction(this.props.editorActions.redo)}
-      </div>
-    </div>
-    )
+      <>
+        {canDelete && this.renderToolButtonFromAction(editorActions.delete)}
+        {canCopy && this.renderToolButtonFromAction(editorActions.copy)}
+        {canPaste && this.renderToolButtonFromAction(editorActions.paste)}
+        {this.renderToolButtonFromAction(editorActions.undo, !canUndo)}
+        {this.renderToolButtonFromAction(editorActions.redo, !canRedo)}
+      </>
+    );
   }
 
-  renderLargeToolbox = () => {
-    return (
-      <div className={classNames("tool-box", "tool-box-large")}>
+  renderWideToolbox = (available, colors) => {
+    const { renderSize, activeToolName } = this.props;
+    const tools = (
+      <>
         {this.renderToolButtons()}
-
-        <ToolboxBreak/>
-
-        {this.renderColorPickers()}
-
-        <ToolboxBreak/>
-
-        <ToolSettings renderSize={this.props.renderSize}
-          activeTool={this.props.activeToolName}
-          getToolSetting={this.props.getToolSetting}
-          setToolSetting={this.props.setToolSetting}
-          getToolSettingRestrictions={this.props.getToolSettingRestrictions}
-          toggleBrushModes={this.props.toggleBrushModes}
-          showCanvasActions={this.props.showCanvasActions}
-          showBooleanCanvasActions={this.showBooleanCanvasActions}
-          showLayersCanvasActions={this.showLayersCanvasActions}
-          showAlignmentCanvasActions={this.showAlignmentCanvasActions}
-          showBrushModes={this.props.showBrushModes}
-        />
-
-        {this.renderCanvasActions()}
-      </div>
-    )
-
-  }
-
-  renderMediumToolbox = () => {
+        {colors && <ToolboxBreak/>}
+        {colors}
+      </>
+    );
+    const actions = (
+      <>
+        {renderSize === 'large' && (colors || activeToolName === 'eraser') && <ToolboxBreak/>}
+        <ToolSettings {...this.props} activeTool={activeToolName} />
+        {this.renderCanvasActions(available)}
+      </>
+    );
     return (
-      <div className={classNames("tool-box", "tool-box-medium")}>
-        <div className="medium-toolbox-row">
-          {this.renderToolButtons()}
-          <ToolboxBreak/>
-          {this.renderColorPickers()}
-          <ToolboxBreak/>
-        </div>
-        <div className="medium-toolbox-row">
-          <ToolSettings renderSize={this.props.renderSize}
-            activeTool={this.props.activeToolName}
-            getToolSetting={this.props.getToolSetting}
-            setToolSetting={this.props.setToolSetting}
-            getToolSettingRestrictions={this.props.getToolSettingRestrictions}
-            toggleBrushModes={this.props.toggleBrushModes}
-            showCanvasActions={this.props.showCanvasActions}
-            showBooleanCanvasActions={this.showBooleanCanvasActions}
-            showLayersCanvasActions={this.showLayersCanvasActions}
-            showAlignmentCanvasActions={this.showAlignmentCanvasActions}
-            showBrushModes={this.props.showBrushModes}/>
-            {this.renderCanvasActions()}
-        </div>
-
+      <div className={'tool-box tool-box-' + renderSize}>
+        {renderSize === 'medium' ? (
+          <>
+            <div className="medium-toolbox-row">{tools}</div>
+            <div className="medium-toolbox-row">{actions}</div>
+          </>
+        ) : <>{tools}{actions}</>}
       </div>
-    )
+    );
   }
 
-  renderSmallToolbox = () => {
-    const { project, previewPlaying, activeToolName } = this.props;
-    const available = mobileCanvasActions(project, previewPlaying);
-    const editSelection = activeToolName === 'cursor' && available.pathsOnly;
-    const showColors = editSelection || (!previewPlaying && mobileColorTools.includes(activeToolName));
-    const showDivider = available.alignment || showColors || activeToolName === 'eraser';
+  renderSmallToolbox = (available, colors) => {
+    const { activeToolName } = this.props;
+    const showDivider = available.alignment || colors || activeToolName === 'eraser';
     return (
       <div className="tool-box tool-box-small">
         {this.renderToolButtonsMobile()}
         {showDivider && <ToolboxBreak className="toolbox-break mobile" />}
-        {available.alignment ? this.renderCanvasActionsMobile(available) : (
+        {available.alignment ? this.renderCanvasActions(available) : (
           <ToolSettings
             renderSize={this.props.renderSize}
             isMobile
@@ -298,7 +243,7 @@ class Toolbox extends Component {
             showBrushModes={this.props.showBrushModes}
           />
         )}
-        {showColors && <MobileToolColors key={activeToolName} {...this.props} editSelection={editSelection} />}
+        {colors}
       </div>
     )
   }
@@ -367,8 +312,9 @@ class Toolbox extends Component {
     }
   }
 
-  renderCanvasActionsMobile = (available) => {
-    const { editorActions } = this.props;
+  renderCanvasActions = (available) => {
+    const { editorActions, renderSize, previewPlaying } = this.props;
+    const showEditButtons = renderSize !== 'small' && !previewPlaying;
     return (
       <div className="toolbox-actions-right-container">
         <div className="toolbox-actions-right">
@@ -385,6 +331,8 @@ class Toolbox extends Component {
             {this.renderToolButtonFromAction(editorActions.showMoreCanvasActions)}
           </div>}
           <CanvasActions {...this.props} available={available} />
+          {showEditButtons && available.alignment && <ToolboxBreak/>}
+          {showEditButtons && this.renderEditButtons()}
         </div>
       </div>
     )
@@ -393,14 +341,21 @@ class Toolbox extends Component {
 
 
   render() {
-    this.toolButtonProps.className = classNames("toolbox-item", {mobile: this.props.renderSize === "small"});
+    const { project, previewPlaying, activeToolName, renderSize } = this.props;
+    const small = renderSize === 'small';
+    const available = getCanvasActions(project, previewPlaying);
+    const editSelection = activeToolName === 'cursor' && available.pathsOnly;
+    const showColors = editSelection || (!previewPlaying && colorTools.includes(activeToolName));
+    const colors = showColors && (small || editSelection
+      ? <MobileToolColors key={activeToolName} {...this.props} editSelection={editSelection} />
+      : this.renderColorPickers());
+
+    this.toolButtonProps.className = classNames("toolbox-item", { mobile: small });
     return (
       <div className="tool-box-container" aria-label="Toolbox">
-        {this.props.renderSize === 'large' ? this.renderLargeToolbox() : 
-        this.props.renderSize === 'medium' ? this.renderMediumToolbox() : 
-                                             this.renderSmallToolbox()}
+        {small ? this.renderSmallToolbox(available, colors) : this.renderWideToolbox(available, colors)}
       </div>
-    )
+    );
   }
 }
 
