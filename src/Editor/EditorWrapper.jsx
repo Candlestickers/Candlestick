@@ -57,7 +57,7 @@ export default function EditorWrapper(props) {
                 rtl={false}
                 pauseOnFocusLoss
                 draggable
-                draggablePercent={isMobile ? 50 : 25}
+                draggablePercent={40}
                 pauseOnHover={!isMobile}
                 icon={false} />
             <GlobalHotKeys
