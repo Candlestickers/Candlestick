@@ -213,7 +213,7 @@ Wick.GUIElement.FramesContainer = class extends Wick.GUIElement {
             newFrame.parentLayer.activate();
 
             // Move the playhead onto the new frame
-            var prevPlayheadPosition = this.model.projec.activeTimeline.playheadPosition;
+            var prevPlayheadPosition = this.model.project.activeTimeline.playheadPosition;
             this.model.project.activeTimeline.playheadPosition = playheadPosition;
             if (playheadPosition !== prevPlayheadPosition) this.model.project.playAudioScrubSounds();
 
