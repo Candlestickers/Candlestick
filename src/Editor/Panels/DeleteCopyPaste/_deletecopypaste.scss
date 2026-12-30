@@ -14,6 +14,17 @@
     border-radius: 4px;
 }
 
+.mobile-landscape .delete-copy-paste-widget {
+    left: $editor-outline-padding;
+    margin-right: 0;
+    border-radius: 0 5px 5px 0;
+    max-width: calc(100% - 54px); // Leave room for the side tabs and a small gap
+
+    .delete-copy-paste-container, button {
+        min-width: 0;
+    }
+}
+
 .delete-copy-paste-container {
     display: flex;
     flex-direction: row;
