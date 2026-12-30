@@ -68,6 +68,26 @@ body {
   top: #{$menu-bar-height};
 }
 
+#editor.mobile-landscape {
+  display: flex;
+
+  #menu-bar-container {
+    flex: 0 0 48px;
+    height: 100%;
+  }
+
+  #editor-body {
+    flex: 1;
+    height: 100%;
+  }
+
+  #flexible-container {
+    position: static;
+    display: block;
+    height: 100%;
+  }
+}
+
 .center-container {
   background-color: #ffaabb;
 }

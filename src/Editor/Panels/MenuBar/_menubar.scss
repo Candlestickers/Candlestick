@@ -30,6 +30,29 @@
   align-items: center;
 }
 
+.mobile-landscape .menu-bar {
+  flex-direction: column;
+  border-right: none;
+
+  // Keep the buttons above the camera on short screens
+  > * {
+    width: 100%;
+    height: min(44px, 13.5vh);
+    padding: 0;
+  }
+
+  .action-button-menu img { height: 24px; }
+  .action-button-support { border: none; }
+  .action-button-support img { width: 26px; }
+
+  .menu-bar-save {
+    background: transparent;
+    color: $wick-cs-save-button;
+  }
+
+  button:active { background: $editor-tertiary; }
+}
+
 .menu-bar-project-name {
   transition: .4s;
   font-size: 18px;

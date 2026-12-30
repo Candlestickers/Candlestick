@@ -1234,6 +1234,7 @@ class Editor extends EditorCore {
                         <DockedPanel showOverlay={this.state.previewPlaying}>
                             <MenuBar
                                 renderSize={renderSize}
+                                isMobileLandscape={this.isMobileLandscape}
                                 openModal={this.openModal}
                                 projectName={this.project.name}
                                 openProjectFileDialog={this.openProjectFileDialog}
