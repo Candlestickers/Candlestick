@@ -56,6 +56,12 @@ $inspector-transition-duration: 0.2s;
   display: none; /* Chrome/Safari/Edge */
 }
 
+@media (any-pointer: coarse) {
+  .inspector-body {
+    overflow-y: auto;
+  }
+}
+
 .inspector-shapes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(48px, 1fr));
