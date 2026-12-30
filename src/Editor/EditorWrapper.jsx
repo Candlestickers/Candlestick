@@ -53,12 +53,12 @@ export default function EditorWrapper(props) {
                 autoClose={5000}
                 hideProgressBar={false}
                 newestOnTop={false}
-                closeOnClick
+                closeOnClick={!isMobile}
                 rtl={false}
                 pauseOnFocusLoss
                 draggable
-                draggablePercent={25}
-                pauseOnHover
+                draggablePercent={isMobile ? 50 : 25}
+                pauseOnHover={!isMobile}
                 icon={false} />
             <GlobalHotKeys
                 allowChanges={true}

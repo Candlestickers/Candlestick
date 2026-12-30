@@ -1142,7 +1142,6 @@ class Inspector extends Component {
       } catch (err) {
         toast.warning('Could not import brush file.', {
           position: 'top-right', autoClose: 3000, hideProgressBar: true,
-          closeOnClick: true, pauseOnHover: true, draggable: true,
           className: 'warning-toast-background', bodyClassName: 'warning-toast-body',
         });
       }
@@ -1180,9 +1179,6 @@ class Inspector extends Component {
         position: 'top-right',
         autoClose: 3000,
         hideProgressBar: true,
-        closeOnClick: true,
-        pauseOnHover: true,
-        draggable: true,
         className: 'warning-toast-background',
         bodyClassName: 'warning-toast-body',
         progressClassName: 'warning-toast-progress',
