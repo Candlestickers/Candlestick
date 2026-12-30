@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import ToolIcon from 'Editor/Util/ToolIcon/ToolIcon';
 
 function MoveIcon({ left }) {
   return (
@@ -47,6 +48,16 @@ export default function FrameControls({ project, projectDidChange }) {
   }, [guiElement]);
 
   if (!touch || !selection.numObjects) return null;
+  const layers = selection.getSelectedObjects('Layer');
+  if (layers.length === selection.numObjects) {
+    if (layers.length === activeTimeline.layers.length || layers.some(layer => layer.parentTimeline !== activeTimeline)) return null;
+    return (
+      <ControlRow label="Selected layers">
+        <LayerButtons project={project} layers={layers} projectDidChange={projectDidChange} />
+      </ControlRow>
+    );
+  }
+
   const frames = selection.getSelectedObjects('Frame');
   if (frames.length !== selection.numObjects || frames.some(frame => frame.parentLayer?.locked)) return null;
 
@@ -78,23 +89,67 @@ export default function FrameControls({ project, projectDidChange }) {
   }
 
   return (
-    <div className="timeline-frame-controls" role="group" aria-label="Selected frames">
-      <div className="frame-control-row">
-        <div>
-          {button('Move frames left', { move: -1 }, <MoveIcon left />, !canMoveLeft)}
-          {button('Move frames right', { move: 1 }, <MoveIcon />)}
-        </div>
-        <input key={length} aria-label="Frame length" defaultValue={length} placeholder="–"
-            inputMode="numeric" maxLength={5} enterKeyHint="done" onFocus={e => e.target.select()}
-            onBlur={setLength} onKeyDown={e => {
-              if (e.key === 'Escape') e.target.value = length;
-              if (e.key === 'Enter' || e.key === 'Escape') e.target.blur();
-            }} />
-        <div>
-          {button('Shrink frames', { resize: -1 }, <LengthIcon />, length === 1)}
-          {button('Extend frames', { resize: 1 }, <LengthIcon plus />)}
-        </div>
+    <ControlRow label="Selected frames">
+      <div>
+        {button('Move frames left', { move: -1 }, <MoveIcon left />, !canMoveLeft)}
+        {button('Move frames right', { move: 1 }, <MoveIcon />)}
       </div>
+      <input key={length} aria-label="Frame length" defaultValue={length} placeholder="–"
+          inputMode="numeric" maxLength={5} enterKeyHint="done" onFocus={e => e.target.select()}
+          onBlur={setLength} onKeyDown={e => {
+            if (e.key === 'Escape') e.target.value = length;
+            if (e.key === 'Enter' || e.key === 'Escape') e.target.blur();
+          }} />
+      <div>
+        {button('Shrink frames', { resize: -1 }, <LengthIcon />, length === 1)}
+        {button('Extend frames', { resize: 1 }, <LengthIcon plus />)}
+      </div>
+    </ControlRow>
+  );
+}
+
+function ControlRow({ label, children }) {
+  return (
+    <div className="timeline-frame-controls" role="group" aria-label={label}>
+      <div className="frame-control-row">{children}</div>
+    </div>
+  );
+}
+
+function LayerButtons({ project, layers, projectDidChange }) {
+  const { activeTimeline, guiElement } = project;
+  const ordered = layers.sort((a, b) => a.index - b.index);
+
+  function move(direction, actionName) {
+    if (!guiElement.usingTouch) return;
+
+    // Move the leading layer first so selected layers keep their order
+    const active = activeTimeline.activeLayer;
+    const moving = direction < 0 ? ordered : [...ordered].reverse();
+    moving.forEach(layer => layer.move(layer.index + direction));
+    active.activate();
+
+    // Keep the active row visible on short timelines
+    const { NUMBER_LINE_HEIGHT, BREADCRUMBS_HEIGHT } = window.Wick.GUIElement;
+    const height = guiElement.canvas.height - NUMBER_LINE_HEIGHT - BREADCRUMBS_HEIGHT;
+    const top = active.index * guiElement.gridCellHeight;
+    guiElement.scrollY = Math.min(top, Math.max(guiElement.scrollY, top + guiElement.gridCellHeight - height));
+    projectDidChange({ actionName });
+  }
+
+  function button(label, direction, icon, disabled) {
+    return (
+      <button type="button" className="wick-button" aria-label={label} disabled={disabled}
+          onClick={() => move(direction, label)}>
+        <ToolIcon name={icon} />
+      </button>
+    );
+  }
+
+  return (
+    <div>
+      {button('Move layer down', 1, 'sendBackwards', ordered[ordered.length - 1].index === activeTimeline.layers.length - 1)}
+      {button('Move layer up', -1, 'bringForwards', ordered[0].index === 0)}
     </div>
   );
 }
