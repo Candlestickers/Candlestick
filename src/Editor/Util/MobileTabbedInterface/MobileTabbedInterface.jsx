@@ -18,7 +18,6 @@
  */
 
 import React, { Component } from 'react';
-import { createPortal } from 'react-dom';
 
 import './_mobiletabbedinterface.scss';
 
@@ -66,7 +65,8 @@ class MobileTabbedInterface extends Component {
     /**
      * Renders the selectable tab bar.
      */
-    renderTabs = (tabs, vertical = false) => {
+    renderTabs = () => {
+        const { tabs, vertical } = this.props;
         return (
             <div role="tablist" aria-orientation={vertical ? 'vertical' : 'horizontal'}
                 className="mobile-tabbed-interface-main-tab-container">
@@ -92,11 +92,9 @@ class MobileTabbedInterface extends Component {
     }
 
     render() {
-        const { tabs, sideTabBar } = this.props;
         return (
             <div className={classNames("mobile-tabbed-interface", this.props.className)}>
-                {this.renderTabs(sideTabBar ? tabs.filter(tab => tab.label === 'timeline') : tabs)}
-                {sideTabBar && createPortal(this.renderTabs(tabs.filter(tab => tab.label !== 'timeline'), true), sideTabBar)}
+                {this.renderTabs()}
                 <div className={classNames("mobile-tabbed-interface-body", this.props.bodyClassName)} hidden={this.props.collapsed}>
                     {this.props.children[this.props.tabs.map((tab) => tab.label).indexOf(this.selectedTab)]}
                 </div>

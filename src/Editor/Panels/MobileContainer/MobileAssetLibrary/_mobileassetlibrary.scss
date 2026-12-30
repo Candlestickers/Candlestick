@@ -107,4 +107,25 @@ $filter-height: 40px;
   overflow-y: auto;
 }
 
+.mobile-side-panel {
+  .mobile-asset-library {
+    flex-direction: column;
+    margin-bottom: 0;
+  }
+
+  .mobile-asset-library-left-container {
+    width: 100%;
+    margin-right: 0;
+  }
+
+  .mobile-asset-library-right-container {
+    flex: 1;
+    width: 100%;
+  }
+
+  .mobile-asset-library-asset-container {
+    overflow-y: auto;
+  }
+}
+
 

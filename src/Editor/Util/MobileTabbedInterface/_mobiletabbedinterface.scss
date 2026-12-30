@@ -96,7 +96,7 @@ $header-height: 42px;
 }
 
 .mobile-side-tabs {
-    flex: 0 0 $header-height;
+    flex: none;
     background: $mobile-panel-background;
 
     &[inert] {
@@ -104,7 +104,19 @@ $header-height: 42px;
         pointer-events: none;
     }
 
+    .mobile-side-panel {
+        display: flex;
+    }
+
+    .mobile-tabbed-interface-body {
+        width: clamp(240px, 32vw, 340px);
+        height: 100%;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+
     .mobile-tabbed-interface-main-tab-container {
+        width: $header-height;
         height: 100%;
         flex-direction: column;
     }

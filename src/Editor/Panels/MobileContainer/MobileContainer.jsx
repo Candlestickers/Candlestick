@@ -18,6 +18,7 @@
  */
 
 import React, { Component, Fragment } from 'react';
+import { createPortal } from 'react-dom';
 import './_mobilecontainer.scss';
 
 import MobileTabbedInterface from '../../Util/MobileTabbedInterface/MobileTabbedInterface';
@@ -51,6 +52,7 @@ class MobileContainer extends Component {
         const availableTabs = MobileContainer.getAvailableTabs(props);
         this.state = {
             availableTabs,
+            sideCollapsed: true,
             selectedTab: availableTabs.find(tab => tab === 'brush' || tab === 'shapes') || 'timeline',
         };
     }
@@ -79,7 +81,7 @@ class MobileContainer extends Component {
         const selectedTab = addedTab || (availableTabs.includes(state.selectedTab)
             ? state.selectedTab : 'timeline');
         if (availableTabs.join() !== state.availableTabs.join() || selectedTab !== state.selectedTab) {
-            return { availableTabs, selectedTab };
+            return { availableTabs, selectedTab, sideCollapsed: state.sideCollapsed || selectedTab === 'timeline' };
         }
         return null;
     }
@@ -93,6 +95,17 @@ class MobileContainer extends Component {
     }
 
     onTabSelect = selectedTab => {
+        if (this.props.sideTabBar) {
+            if (selectedTab === 'timeline') {
+                this.props.onTogglePanel();
+            } else {
+                this.setState(state => ({
+                    selectedTab,
+                    sideCollapsed: selectedTab === state.selectedTab && !state.sideCollapsed,
+                }));
+            }
+            return;
+        }
         if (selectedTab === this.state.selectedTab || this.props.collapsed) {
             this.props.onTogglePanel();
         }
@@ -194,15 +207,26 @@ class MobileContainer extends Component {
                 <InspectorShapes activeTool={this.props.activeTool} setActiveTool={this.props.setActiveTool} /> },
             asset: { icon: assetIcon, iconActive: assetIconActive, iconAlt: 'asset library icon', render: () => this.renderAsset(this.props) },
         };
-        return (
-            <MobileTabbedInterface className="mobile-container"
-                sideTabBar={this.props.sideTabBar}
-                selectedTab={this.state.selectedTab}
-                collapsed={this.props.collapsed}
+        const { availableTabs, selectedTab, sideCollapsed } = this.state;
+        const { collapsed, sideTabBar } = this.props;
+        const renderPanel = (labels, active, hidden, vertical = false) => (
+            <MobileTabbedInterface className={vertical ? 'mobile-side-panel' : 'mobile-container'}
+                vertical={vertical}
+                selectedTab={active}
+                collapsed={hidden}
                 onTabSelect={this.onTabSelect}
-                tabs={this.state.availableTabs.map(label => ({ label, ...panels[label] }))}>
-                {this.state.availableTabs.map(label => <Fragment key={label}>{panels[label].render()}</Fragment>)}
+                tabs={labels.map(label => ({ label, ...panels[label] }))}>
+                {labels.map(label => <Fragment key={label}>{panels[label].render()}</Fragment>)}
             </MobileTabbedInterface>
+        );
+        if (!sideTabBar) return renderPanel(availableTabs, selectedTab, collapsed);
+
+        const sideTabs = availableTabs.filter(label => label !== 'timeline');
+        return (
+            <>
+                {renderPanel(['timeline'], 'timeline', collapsed)}
+                {createPortal(renderPanel(sideTabs, selectedTab, sideCollapsed, true), sideTabBar)}
+            </>
         );
     }
 }

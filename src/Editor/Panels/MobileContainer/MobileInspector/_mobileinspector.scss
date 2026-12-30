@@ -141,3 +141,16 @@ $inspector-transition-duration: 0.2s;
   color: #666666;
   margin-right: 8px;
 }
+
+.mobile-side-panel .mobile-inspector-title {
+  width: 100%;
+  padding: 4px 8px;
+
+  .mobile-inspector-title-prefix {
+    display: none;
+  }
+
+  .mobile-inspector-name {
+    width: 65%;
+  }
+}
