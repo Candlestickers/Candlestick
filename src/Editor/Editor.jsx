@@ -165,8 +165,12 @@ class Editor extends EditorCore {
         // Set path for engine dependencies
         window.Wick.resourcepath = 'corelibs/wick-engine/';
 
-        // Keep the timeline footer hidden even when Android starts in landscape
-        if (isAndroid()) window.Wick.GUIElement.IS_MOBILE = true;
+        // The engine calculates both values before Android can rotate to portrait
+        if (isAndroid()) {
+            const gui = window.Wick.GUIElement;
+            gui.IS_MOBILE = true;
+            gui.LAYERS_CONTAINER_WIDTH = gui.LAYERS_CONTAINER_SMALL;
+        }
 
         if (isMobile) {
             // Mobile uses a canvas button to navigate clip timelines
