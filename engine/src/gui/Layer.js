@@ -25,6 +25,12 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
 
         this.canAutoScrollY = true;
 
+        this.renameButton = new Wick.GUIElement.ActionButton(model, {
+            icon: 'rename_layer',
+            tooltip: 'Rename Layer',
+            clickFn: () => this.canvas.dispatchEvent(new CustomEvent('wickRenameLayer', { detail: model }))
+        });
+
         this.hideButton = new Wick.GUIElement.LayerButton(model, {
             toggledTooltip: 'Show Layer',
             untoggledTooltip: 'Hide Layer',
@@ -110,11 +116,15 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
         ctx.fillStyle = this.model.isActive
           ? Wick.GUIElement.LAYER_LABEL_ACTIVE_FONT_COLOR
           : Wick.GUIElement.LAYER_LABEL_INACTIVE_FONT_COLOR;
-        ctx.fillText(this.model.name, this.project.usingTouch ? 10 : 57, this.gridCellHeight / 2 + 6);
+        ctx.fillText(this.model.name, this.project.usingTouch ? 36 : 57, this.gridCellHeight / 2 + 6);
         ctx.restore();
 
-        // Touch users have these buttons in the floating layer controls
-        if (!this.project.usingTouch) {
+        if (this.project.usingTouch) {
+            ctx.save();
+            ctx.translate(20, this.gridCellHeight / 2);
+            this.renameButton.draw(true);
+            ctx.restore();
+        } else {
             ctx.save();
             ctx.translate(20, this.gridCellHeight / 2);
             this.hideButton.draw();
