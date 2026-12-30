@@ -43,6 +43,7 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
         this._scrollX = 0;
         this._scrollY = 0;
         this.usingTouch = false;
+        this.multiSelectFrames = false;
 
         this._popupMenu = null;
 
@@ -176,6 +177,7 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
     _setTouchMode (touch) {
         if(this.usingTouch === touch || this._touch) return;
         this.usingTouch = touch;
+        if(!touch) this.multiSelectFrames = false;
         if(this.canvas.offsetWidth) this.draw();
     }
 
@@ -203,12 +205,16 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
         };
         if(scrollbar) return;
 
+        // Wait for release to toggle a frame so swipes and hold-to-drag still work
+        touch.selectingFrames = this.multiSelectFrames && (target instanceof G.Frame ||
+            target instanceof G.Tween || target instanceof G.FramesContainer);
+
         // A quick swipe must never select, create or move a frame
         if(target instanceof G.Layer || target instanceof G.Frame ||
            target instanceof G.Tween || target instanceof G.FramesContainer) {
             touch.timer = setTimeout(() => {
                 touch.edit = true;
-                this._timeline_onMouseDown(e);
+                if(!touch.selectingFrames) this._timeline_onMouseDown(e);
             }, 350);
         }
     }
@@ -243,6 +249,12 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
         const touch = this._touch;
         clearTimeout(touch.timer);
         this._moveTouch(e);
+        if(!touch.moved && touch.selectingFrames) {
+            const target = touch.target;
+            const frame = target instanceof Wick.GUIElement.Tween ? target.model.parentFrame : target.model;
+            if(frame instanceof Wick.Frame) frame.guiElement.onMouseDown(touch.start, true);
+            return this._clearTouch();
+        }
         if(!touch.moved && !this.canvasClicked) this._timeline_onMouseDown(touch.start);
         if(touch.moved && touch.edit) {
             const ghost = touch.target._ghost;

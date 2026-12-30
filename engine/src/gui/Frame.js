@@ -177,21 +177,26 @@ Wick.GUIElement.Frame = class extends Wick.GUIElement {
         }
     }
 
-    onMouseDown (e) {
+    onMouseDown (e, toggleFrame = false) {
         this._clickedEdge = this._mouseOverFrameEdge();
 
         var playheadPosition = this.model.start + Math.floor(this.localMouse.x / this.gridCellWidth);
         this.model.project.activeTimeline.playheadPosition = playheadPosition;
 
+        const selection = this.model.project.selection;
         if(this.model.isSelected) {
-            if(e.shiftKey) {
-                this.model.project.selection.deselect(this.model);
+            if(e.shiftKey || toggleFrame) {
+                selection.deselect(this.model);
             }
         } else {
-            if(!e.shiftKey) {
-                this.model.project.selection.clear();
+            if(toggleFrame) {
+                // Add only the tapped frame, without Shift-click's range selection
+                if(selection.types.some(type => type !== 'Frame')) selection.clear();
+                selection.selectMultipleObjects([this.model]);
+            } else {
+                if(!e.shiftKey) selection.clear();
+                selection.select(this.model);
             }
-            this.model.project.selection.select(this.model);
             this.model.parentLayer.activate();
         }
 

@@ -30,6 +30,14 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
             }
         });
 
+        this.selectFramesButton = new Wick.GUIElement.ActionButton(this.model, {
+            tooltip: 'Select Multiple Frames',
+            icon: 'select_frames',
+            clickFn: () => {
+                this.project.multiSelectFrames = !this.project.multiSelectFrames;
+            }
+        });
+
         this.insertBlankFrameButton = new Wick.GUIElement.ActionButton(this.model, {
             tooltip: 'Add Frame',
             icon: 'cut_frame',
@@ -120,7 +128,6 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
 
 
         var tweenButtonIsActive = this.model.project.canCreateTween;
-        var deleteButtonIsActive = this.model.project.selection.getSelectedObjects('Timeline').length > 0;
         ctx.save();
 
         ctx.save();
@@ -130,11 +137,16 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
         var leftOfContainer = Wick.GUIElement.LAYERS_CONTAINER_WIDTH + bump - widthOfActionButtonContainer;
 
         ctx.translate(leftOfContainer, 0);
-            // Delete Frame button
             ctx.save();
-            ctx.globalAlpha = deleteButtonIsActive ? 1.0 : 0.3;
             ctx.translate(0, 20);
+            if (this.project.usingTouch) {
+                this.selectFramesButton.toggled = this.project.multiSelectFrames;
+                this.selectFramesButton.draw(true);
+            } else {
+                const deleteButtonIsActive = this.model.project.selection.location === 'Timeline';
+                ctx.globalAlpha = deleteButtonIsActive ? 1.0 : 0.3;
                 this.deleteFrameButton.draw(deleteButtonIsActive);
+            }
             ctx.restore();
 
             // Insert Blank Frame Button
