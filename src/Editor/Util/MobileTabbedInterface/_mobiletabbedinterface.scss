@@ -105,11 +105,17 @@ $landscape-tab-length: 140px;
         #animation-timeline-container { display: none; }
     }
 
+    .canvas-transforms-widget.mobile {
+        right: 10px;
+        bottom: 5px;
+        border-radius: 4px 20px 20px 4px;
+    }
+
     .mobile-timeline-tab {
         position: absolute;
         bottom: 0;
         left: 4px;
-        width: clamp(44px, 100% - 154px, $landscape-tab-length);
+        width: clamp(44px, 100% - 164px, $landscape-tab-length);
         height: 44px;
         background: $mobile-panel-background;
         border: none;
@@ -127,7 +133,7 @@ $landscape-tab-length: 140px;
     @container (max-width: #{$landscape-tab-length + 282px}) {
         .canvas-timeline-button {
             left: 4px;
-            bottom: 68px;
+            bottom: 74px;
             max-width: calc(100% - #{$header-height + 12px});
         }
     }
@@ -161,7 +167,7 @@ $landscape-tab-length: 140px;
     position: absolute;
     top: 0;
     right: 0;
-    bottom: 69px; // Leave room for the play button
+    bottom: 74px; // Leave room for the play button
     width: $header-height;
     pointer-events: none;
 
