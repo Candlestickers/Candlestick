@@ -178,6 +178,7 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
         if(this.usingTouch === touch || this._touch) return;
         this.usingTouch = touch;
         if(!touch) this.multiSelectFrames = false;
+        this.canvas.dispatchEvent(new CustomEvent('wickTimelineInputChange'));
         if(this.canvas.offsetWidth) this.draw();
     }
 

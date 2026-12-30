@@ -47,6 +47,7 @@ import Canvas from './Panels/Canvas/Canvas';
 import Inspector from './Panels/Inspector/Inspector';
 import MenuBar from './Panels/MenuBar/MenuBar';
 import Timeline from './Panels/Timeline/Timeline';
+import FrameControls from './Panels/Timeline/FrameControls';
 import MobileContainer from './Panels/MobileContainer/MobileContainer'
 import DeleteCopyPaste from './Panels/DeleteCopyPaste/DeleteCopyPaste';
 import CanvasTransforms from './Panels/CanvasTransforms/CanvasTransforms';
@@ -1319,6 +1320,8 @@ class Editor extends EditorCore {
                                                             </ResizeTrigger>
 
                                                             {this.renderTimelineButton()}
+                                                            {!this.state.previewPlaying &&
+                                                                <FrameControls project={this.project} projectDidChange={this.projectDidChange} />}
                                                             <CanvasTransforms
                                                                 onionSkinEnabled={this.project.onionSkinEnabled}
                                                                 toggleOnionSkin={this.toggleOnionSkin}
