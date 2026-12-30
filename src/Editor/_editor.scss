@@ -86,6 +86,28 @@ body {
     display: block;
     height: 100%;
   }
+
+  .editor-workspace {
+    display: flex;
+    flex-direction: column;
+    padding-left: 48px;
+  }
+
+  .toolbox-container {
+    flex: none;
+    transition: none;
+
+    &:not(:has(.toolbox-break)), &:has(.docked-panel-overlay) { height: 0; }
+
+    > .docked-panel { position: static; }
+    .docked-panel-overlay { width: 48px; }
+  }
+
+  .editor-canvas-timeline-panel {
+    flex: 1;
+    min-height: 0;
+    transition: none;
+  }
 }
 
 .center-container {

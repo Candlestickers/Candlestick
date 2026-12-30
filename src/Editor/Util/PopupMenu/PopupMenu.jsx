@@ -32,7 +32,7 @@ class PopupMenu extends Component {
   render() {
     return (
       <Popover
-        placement="bottom"
+        placement={this.props.placement || "bottom"}
         isOpen={this.props.isOpen}
         toggle={this.props.toggle}
         target={this.props.target}

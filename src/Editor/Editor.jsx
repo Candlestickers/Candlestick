@@ -1256,7 +1256,7 @@ class Editor extends EditorCore {
                             {/*App*/}
                             <ReflexContainer windowResizeAware={true} orientation="vertical">
                                 {/* Middle Panel */}
-                                <ReflexElement {...this.resizeProps}>
+                                <ReflexElement {...this.resizeProps} className="editor-workspace">
                                     {/*Toolbox*/}
                                     <div className="toolbox-container">
                                         <DockedPanel showOverlay={this.state.previewPlaying}>
@@ -1287,6 +1287,7 @@ class Editor extends EditorCore {
                                                 lastColorsUsed={this.state.lastColorsUsed}
                                                 keyMap={this.getKeyMap()}
                                                 renderSize={renderSize}
+                                                isMobileLandscape={this.isMobileLandscape}
                                             />
                                         </DockedPanel>
                                     </div>

@@ -186,6 +186,36 @@ $toolbox-max-button-size: 30px;
   }
 }
 
+.mobile-landscape .tool-box-small {
+  .toolbox-break { display: none; }
+
+  .tool-collection-container {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 48px;
+    flex-direction: column;
+    padding: 2px;
+    background: $editor-primary;
+    border: $editor-outline-padding solid $editor-primary-outline;
+    border-right: none;
+    overflow-y: auto;
+
+    .toolbox-item.mobile, .tool-button-select-container {
+      width: 40px;
+      height: clamp(32px, 10vh, 40px);
+    }
+
+    .tool-button-icon { height: 24px; }
+    .action-button-dropdown-icon-container { position: relative; }
+    .dropdown-action-button-icon { height: 21px !important; }
+    .dropdown-extra-icon {
+      position: absolute;
+      right: 0;
+      transform: rotate(-90deg);
+    }
+  }
+}
+
 .tool-selector-item {
   margin-top: $tool-button-margin;
   margin-bottom: $tool-button-margin;

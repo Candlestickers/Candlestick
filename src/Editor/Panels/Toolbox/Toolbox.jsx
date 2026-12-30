@@ -271,6 +271,7 @@ class Toolbox extends Component {
                 dropdown={true}/>
               <PopupMenu
                 mobile={true}
+                placement={this.props.isMobileLandscape ? 'right' : 'bottom'}
                 isOpen={this.state.dropdownSelector === key}
                 toggle={() => this.toggleDropdownSelector(key)}
                 target={id}
@@ -281,6 +282,7 @@ class Toolbox extends Component {
                     return (option !== val.active && <ToolButton    
                       key={option}
                       {...this.toolButtonProps}
+                      useClickEvent={this.props.isMobileLandscape}
                       action={() => {
                         val.active = option;
                         this.props.setActiveTool(option);
