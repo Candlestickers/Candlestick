@@ -51,6 +51,7 @@ Wick.Tool = class {
 
         // Attach mouse down + double click event
         this.paperTool.onMouseDown = (e) => {
+            if(!this.isMainMouseButton(e)) return;
 
             if(this.doubleClickEnabled &&
                this._lastMousedownTimestamp !== null &&
@@ -74,17 +75,31 @@ Wick.Tool = class {
 
         // Attach mouse move event
         this.paperTool.onMouseDrag = (e) => {
+            if(!this.isMainMouseButton(e)) return;
             this.onMouseDrag(e);
         }
 
         // Attach mouse up event
         this.paperTool.onMouseUp = (e) => {
+            if(!this.isMainMouseButton(e)) return;
             this.onMouseUp(e);
         }
 
         this._eventCallbacks = {};
 
         this._lastMousedownTimestamp = null;
+    }
+
+    /**
+     * Returns true for left clicks and touches.
+     * For panning, middle clicks are also a main button.
+     */
+    isMainMouseButton (e) {
+        if(e.event && typeof e.event.button === 'number') {
+            return e.event.button === 0 // left click for all tools
+                || (this.project.activeTool.name === 'pan' && e.event.button === 1); // middle click is allowed for pan
+        }
+        return true; // fallback to true
     }
 
     /**

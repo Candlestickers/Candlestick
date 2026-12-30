@@ -1,4 +1,7 @@
 Wick.Tools.BrushUtils = {
+    getSmoothnessFromResolution (t) {
+        return 0.05 + (Math.pow(t, 5) + 0.1*t*(1-t)) * 0.95;
+    },
     drawBrushShape (ctx, size, shape, style, args) {
         function applyStyles (path, pathScale=1) {
             if (path)
@@ -112,7 +115,7 @@ Wick.Tools.BrushUtils = {
                 break;
             }
             case 'sparkle': {
-                var outerR2 = r, innerR2 = r * 0.12;
+                var outerR2 = r, innerR2 = r * 0.25;
                 ctx.beginPath();
                 for (var i2 = 0; i2 < 8; i2++) {
                     var a2 = (i2 * Math.PI / 4) - Math.PI / 2;

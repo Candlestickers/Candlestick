@@ -9,6 +9,7 @@ export default function InspectorBrushShapePicker (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '5px' }}>
           {availableShapes.map(shape => {
             const active = currentShape === shape.id;
+            const showDeleteBadge = active && availableShapes.length > 1 && shape.id !== 'circle';
             return (
               <div
                 key={shape.id}
@@ -25,7 +26,7 @@ export default function InspectorBrushShapePicker (
                   background: active ? 'rgba(255,255,255,0.18)' : 'rgba(255,255,255,0.04)',
                   border: active ? '1px solid rgba(255,255,255,0.35)' : '1px solid transparent',
                 }}>
-                {active && availableShapes.length > 1 && <InspectorBrushTileDeleteBadge onDelete={deleteSelectedShape} />}
+                {showDeleteBadge && <InspectorBrushTileDeleteBadge onDelete={deleteSelectedShape} />}
                 <svg width="22" height="22" viewBox="0 0 28 28" style={{ display: 'block' }}>
                   <g fill="white">{shape.svg}</g>
                 </svg>

@@ -20,7 +20,6 @@
 import React, { Component } from 'react';
 
 import ToolSettingsInput from './ToolSettingsInput/ToolSettingsInput';
-import PopupMenu from 'Editor/Util/PopupMenu/PopupMenu';
 
 import './_toolsettings.scss';
 
@@ -131,79 +130,6 @@ class ToolSettings extends Component {
     );
   }
 
-  renderEnablePressure = () => {
-    return (
-      <ToolSettingsInput renderSize={this.props.renderSize}
-        name='Enable Pressure'
-        icon='brushpressure'
-        type='checkbox'
-        value={this.getToolSetting('pressureEnabled')}
-        onChange={() => this.setToolSetting('pressureEnabled', !this.getToolSetting('pressureEnabled'))}/>
-    )
-  }
-
-  renderEnableRelativeBrushSize = () => {
-    return (
-      <ToolSettingsInput renderSize={this.props.renderSize}
-        name='Relative Brush Size'
-        icon='brushrelativesize'
-        type='checkbox'
-        value={this.getToolSetting('relativeBrushSize')}
-        onChange={() => this.setToolSetting('relativeBrushSize', !this.getToolSetting('relativeBrushSize'))}/>
-    )
-  }
-
-  renderBrushMode = () => {
-    let brushModeIcon = 'brushmodenone';
-    let brushMode = this.props.getToolSetting('brushMode');
-
-    if (brushMode === 'inside') {
-      brushModeIcon = 'brushmodeinside';
-    } else if (brushMode === 'outside') {
-      brushModeIcon = 'brushmodeoutside';
-    }
-
-    return (
-        <div id="brush-modes-popover-button">
-          <ToolSettingsInput renderSize={this.props.renderSize}
-            name='Brush Modes'
-            icon={brushModeIcon}
-            type='checkbox'
-            value={this.props.showBrushModes}
-            onChange={this.props.toggleBrushModes}/>
-          <PopupMenu
-            mobile={this.props.isMobile}
-            isOpen={this.props.showBrushModes && !this.props.previewPlaying}
-            toggle={this.props.toggleBrushModes}
-            target="brush-modes-popover-button"
-            className={"more-canvas-actions-popover"}>
-            <div className="brush-modes-widget">
-              <div className='actions-container'>
-                <ToolSettingsInput renderSize={this.props.renderSize}
-                  name='None'
-                  icon='brushmodenone'
-                  type='checkbox'
-                  value={this.props.getToolSetting('brushMode') === 'none'}
-                  onChange={() => this.props.setToolSetting('brushMode', 'none')}/>
-                <ToolSettingsInput renderSize={this.props.renderSize}
-                  name='Inside'
-                  icon='brushmodeinside'
-                  type='checkbox'
-                  value={this.props.getToolSetting('brushMode') === 'inside'}
-                  onChange={() => this.props.setToolSetting('brushMode', 'inside')}/>
-                <ToolSettingsInput renderSize={this.props.renderSize}
-                  name='Outside'
-                  icon='brushmodeoutside'
-                  type='checkbox'
-                  value={this.props.getToolSetting('brushMode') === 'outside'}
-                  onChange={() => this.props.setToolSetting('brushMode', 'outside')}/>
-              </div>
-            </div>
-          </PopupMenu>
-        </div>
-    )
-  }
-
   renderCornerRadius = () => {
     return (
       <ToolSettingsInput renderSize={this.props.renderSize}
@@ -214,32 +140,6 @@ class ToolSettings extends Component {
         value={this.getToolSetting('cornerRadius')}
         onChange={(val) => this.setToolSetting('cornerRadius', val)}
         inputRestrictions={this.props.getToolSettingRestrictions('cornerRadius')}/>
-    )
-  }
-
-  renderBrushSmoothing = () => {
-    return (
-      <ToolSettingsInput renderSize={this.props.renderSize}
-        isMobile={this.props.isMobile}
-        name='Brush Smoothing'
-        icon='brushsmoothness'
-        type='numeric'
-        value={this.getToolSetting('brushStabilizerWeight')}
-        onChange={(val) => this.setToolSetting('brushStabilizerWeight', val)}
-        inputRestrictions={this.props.getToolSettingRestrictions('brushStabilizerWeight')}/>
-    )
-  }
-
-  renderBrushResolution = () => {
-    return (
-      <ToolSettingsInput renderSize={this.props.renderSize}
-        isMobile={this.props.isMobile}
-        name='Brush Resolution'
-        icon='brushresolution'
-        type='numeric'
-        value={this.getToolSetting('brushResolution')}
-        onChange={(val) => this.setToolSetting('brushResolution', val)}
-        inputRestrictions={this.props.getToolSettingRestrictions('brushResolution')}/>
     )
   }
 
