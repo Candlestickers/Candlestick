@@ -1049,19 +1049,16 @@ class Editor extends EditorCore {
 
 
 
-    /**
-     * Returns a string representing the render size elements should use in the editor.
-     * @returns {String} "large", "medium" or "small" depending on the width of the window.
-     */
-    getRenderSize = () => {
-        if (window.innerWidth > 1200) {
-            return "large";
-        } else if (window.innerWidth > 800) {
-            return "medium";
-        } else {
-            return "small";
-        }
+    get isMobileLandscape() {
+        return isMobile && window.innerWidth > window.innerHeight && window.innerHeight < 600;
     }
+
+    // Short landscape screens need the mobile controls even on wide phones
+    getRenderSize = () => {
+        if (this.isMobileLandscape || window.innerWidth <= 800) return "small";
+        return window.innerWidth > 1200 ? "large" : "medium";
+    }
+
     /**
      *  Combines two custom hotkey objects into a single custom hotkey object.
      *  Any hotkeys in hotkeys2 will overwrite hotkeys1.
@@ -1296,7 +1293,7 @@ class Editor extends EditorCore {
                                         <ReflexContainer windowResizeAware={true} orientation="horizontal"
                                             className={classNames({ 'mobile-panel-collapsed': renderSize === 'small' && this.state.mobilePanelCollapsed })}>
                                             {/* Canvas and Popout Outliner */}
-                                            <ReflexElement>
+                                            <ReflexElement minSize={this.isMobileLandscape ? 100 : undefined}>
                                                 <ReflexContainer windowResizeAware={true} orientation="vertical">
                                                     {/*Canvas*/}
                                                     <ReflexElement {...this.resizeProps}>

@@ -129,6 +129,9 @@ $welcome-modal-padding: 28px;
 .welcome-modal-mobile-body {
   width: 80%;
   height: 410px;
+  max-height: calc(100% - 16px);
+  display: flex;
+  flex-direction: column;
   max-width: 400px;
   padding: 0px; 
   background-color: $editor-modal-dark !important;
@@ -156,9 +159,9 @@ $welcome-modal-padding: 28px;
 }
 
 .welcome-modal-mobile-content {
-  padding: 20px;
-  padding-top: 10px; 
-  padding-bottom: 0px; 
+  // Shrink the artwork first and leave room for the Try it button
+  flex-shrink: 0;
+  padding: 10px 20px 56px;
 }
 
 .welcome-modal-title {
