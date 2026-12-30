@@ -2436,11 +2436,10 @@ class EditorCore extends Component {
         this.activateLastTool();
     }
 
-    openProjectWithConfirmation = (file) => {
+    openProjectWithConfirmation = (file, openProject = this.importProjectAsWickFile) => {
         if (this.project.isBlank) {
             if (this.state.activeModalName === 'MobileMenuModal') this.closeActiveModal();
-            this.importProjectAsWickFile(file);
-            return;
+            return openProject(file);
         }
         this.openWarningModal({
             title: "Open Project?",
@@ -2448,7 +2447,7 @@ class EditorCore extends Component {
             acceptText: "Open",
             acceptIcon: "load-white",
             cancelIcon: "cancel-white",
-            acceptAction: () => this.importProjectAsWickFile(file),
+            acceptAction: () => openProject(file),
             cancelAction: () => {},
             finalAction: () => {},
         });
@@ -2587,12 +2586,13 @@ class EditorCore extends Component {
         }
 
 
-        // if not a video file just load it then
-        if (!file.type.startsWith('video/')) {
-            this.importProjectAsWickFile(file);
-            return;
+        if (file.type.startsWith('video/')) {
+            return this.openProjectWithConfirmation(file, this.openVideoAsProject);
         }
+        this.importProjectAsWickFile(file);
+    }
 
+    openVideoAsProject = async (file) => {
         const fps = await this.promptForVideoFPS(file);
         if (fps === null) return;
 
