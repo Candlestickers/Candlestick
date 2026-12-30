@@ -2,7 +2,7 @@ import React from 'react';
 import ColorPicker from 'Editor/Util/ColorPicker/ColorPicker';
 
 export default function MobileToolColors({
-  project, getToolSetting, setToolSetting, setSelectionAttribute,
+  project, getToolSetting, setToolSetting, setSelectionAttribute, isMobileLandscape,
   colorPickerType, changeColorPickerType, updateLastColors, lastColorsUsed, editSelection,
 }) {
   return (
@@ -33,7 +33,7 @@ export default function MobileToolColors({
             popoverClassName="mobile-tool-color-popover"
             aria-label={type === 'stroke' ? 'Stroke color' : 'Fill color'}
             stroke={type === 'stroke'}
-            placement="bottom-end"
+            placement={isMobileLandscape ? 'right' : 'bottom-end'}
             colorPickerType={colorPickerType}
             changeColorPickerType={changeColorPickerType}
             updateLastColors={updateLastColors}

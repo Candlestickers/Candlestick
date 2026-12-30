@@ -187,22 +187,42 @@ $toolbox-max-button-size: 30px;
 }
 
 .mobile-landscape .tool-box-small {
-  .toolbox-break { display: none; }
+  flex-direction: column;
+  padding: 2px;
+  border-top: $editor-outline-padding solid $editor-primary-outline;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+
+  > * { flex-shrink: 0; }
+
+  .toolbox-break.mobile {
+    width: 32px;
+    height: 2px;
+    margin: 4px 0;
+  }
+
+  .tool-collection-container,
+  .toolbox-actions-right-container,
+  .toolbox-actions-right,
+  #settings-panel-container,
+  .settings-input-container,
+  .setting-input-container,
+  .settings-numeric-slider,
+  .mobile-tool-colors {
+    flex-direction: column;
+    height: auto;
+    margin: 0;
+  }
+
+  .settings-numeric-slider { align-items: center; }
+  .settings-numeric-slider-icon { height: 20px; }
+  .mobile-tool-colors { margin-top: 4px; }
 
   .tool-collection-container {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 48px;
-    flex-direction: column;
-    padding: 2px;
-    background: $editor-primary;
-    border: $editor-outline-padding solid $editor-primary-outline;
-    border-right: none;
-    overflow-y: auto;
-
     .toolbox-item.mobile, .tool-button-select-container {
       width: 40px;
-      height: clamp(32px, 10vh, 40px);
+      height: clamp(32px, 8.25vh, 40px);
     }
 
     .tool-button-icon { height: 24px; }

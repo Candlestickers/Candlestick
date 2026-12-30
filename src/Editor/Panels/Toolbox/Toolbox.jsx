@@ -282,7 +282,6 @@ class Toolbox extends Component {
                     return (option !== val.active && <ToolButton    
                       key={option}
                       {...this.toolButtonProps}
-                      useClickEvent={this.props.isMobileLandscape}
                       action={() => {
                         val.active = option;
                         this.props.setActiveTool(option);
@@ -348,6 +347,8 @@ class Toolbox extends Component {
       : this.renderColorPickers());
 
     this.toolButtonProps.className = classNames("toolbox-item", { mobile: small });
+    // Let users scroll the landscape toolbar without selecting a tool on touch down
+    this.toolButtonProps.useClickEvent = this.props.isMobileLandscape;
     return (
       <div className="tool-box-container" aria-label="Toolbox">
         {small ? this.renderSmallToolbox(available, colors) : this.renderWideToolbox(available, colors)}
