@@ -60,6 +60,17 @@
 
   .wick-button {
     .img-tool-icon { height: 26px; }
+    &[aria-pressed] img {
+      width: 26px;
+      height: 26px;
+      object-fit: contain;
+      filter: brightness(1.2) contrast(3);
+    }
+    &[aria-pressed="true"] {
+      background: white;
+      img { filter: brightness(1.2) contrast(3) invert(1); }
+    }
+    &[aria-pressed="mixed"] { border: 2px dashed white; }
     &:disabled { opacity: .5; }
     &:active:not(:disabled) { filter: brightness(1.3); }
   }

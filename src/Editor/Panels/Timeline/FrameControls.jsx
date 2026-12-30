@@ -1,5 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import ToolIcon from 'Editor/Util/ToolIcon/ToolIcon';
+import iconShown from 'resources/timeline-icons/shown.png';
+import iconHidden from 'resources/timeline-icons/hidden.png';
+import iconUnlock from 'resources/timeline-icons/unlocked.png';
+import iconLock from 'resources/timeline-icons/locked.png';
 
 function MoveIcon({ left }) {
   return (
@@ -59,11 +63,32 @@ export default function FrameControls({ project, projectDidChange }) {
       projectDidChange({ actionName: 'Set layer opacity' });
     }
 
+    function layerToggle(property, label, offIcon, onIcon) {
+      const on = layers.every(layer => layer[property]);
+      const mixed = !on && layers.some(layer => layer[property]);
+
+      function toggle() {
+        layers.forEach(layer => { layer[property] = !on; });
+        projectDidChange({ actionName: 'Toggle layer ' + property });
+      }
+
+      return (
+        <button type="button" className="wick-button" aria-label={label}
+            aria-pressed={mixed ? 'mixed' : on} onClick={toggle}>
+          <img src={on ? onIcon : offIcon} alt="" />
+        </button>
+      );
+    }
+
     return (
       <ControlRow label="Selected layers">
         {layers.length < activeTimeline.layers.length &&
           <LayerButtons project={project} layers={layers} projectDidChange={projectDidChange} />}
         <ControlInput label="Layer opacity" value={opacity} percent onChange={setOpacity} />
+        <div>
+          {layerToggle('hidden', 'Hide layer', iconShown, iconHidden)}
+          {layerToggle('locked', 'Lock layer', iconUnlock, iconLock)}
+        </div>
       </ControlRow>
     );
   }
