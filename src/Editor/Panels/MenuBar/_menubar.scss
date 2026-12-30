@@ -34,20 +34,21 @@
   flex-direction: column;
   border-right: none;
 
-  // Keep the buttons above the camera on short screens
+  // Keep the top three buttons above the camera on short screens
   > * {
     width: 100%;
     height: min(44px, 13.5vh);
     padding: 0;
   }
 
-  .action-button-menu img { height: 24px; }
+  .action-button-menu img { height: 24px; filter: brightness(1.2); }
+  .menu-bar-support-button { margin-top: auto; }
   .action-button-support { border: none; }
   .action-button-support img { width: 26px; }
 
   .menu-bar-save {
     background: transparent;
-    color: $wick-cs-save-button;
+    color: $editor-primary-text;
   }
 
   button:active { background: $editor-tertiary; }

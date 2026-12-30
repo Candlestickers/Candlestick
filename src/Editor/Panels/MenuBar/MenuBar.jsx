@@ -90,22 +90,31 @@ class MenuBar extends Component {
       <div className="docked-pane menu-bar">
         <MenuBarIconButton icon="hamburger" action={() => this.props.openModal('MobileMenuModal')} useClickEvent={true}/>
 
+        {this.props.isMobileLandscape && (
+          <>
+            <button type="button" className="wick-button menu-bar-save" aria-label="Save project"
+                onClick={this.props.exportProjectAsWickFile}>
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+                <path d="M3 5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <path d="M7 3v6h8V3M7 21v-8h10v8" />
+              </svg>
+            </button>
+            <MenuBarIconButton
+              icon="export"
+              action={this.props.exporting ? this.props.openExportMedia : this.props.openExportOptions}
+              useClickEvent={true}
+            />
+          </>
+        )}
+
         <MenuBarSupportButton
           icon="redheart"
           id="support-us-button"
           action={() => window.open("https://discord.gg/5esxxWxd7Z")}
         />
 
-        {this.props.isMobileLandscape ? (
-          <button type="button" className="wick-button menu-bar-save" aria-label="Save project"
-              onClick={this.props.exportProjectAsWickFile}>
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-              <path d="M3 5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-              <path d="M7 3v6h8V3M7 21v-8h10v8" />
-            </svg>
-          </button>
-        ) : (
+        {!this.props.isMobileLandscape && (
           <>
             <div role="button" onClick={() => this.props.openModal("SimpleProjectSettings")} className="menu-bar-project-name-mobile">
               {this.props.projectName}
