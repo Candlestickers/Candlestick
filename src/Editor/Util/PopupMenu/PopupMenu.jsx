@@ -24,6 +24,11 @@ import './_popupmenu.scss'
 var classNames = require("classnames");
 
 class PopupMenu extends Component {
+  componentWillUnmount() {
+    // A layout change can remove the button while its menu is still open
+    if (this.props.isOpen) this.props.toggle(false);
+  }
+
   render() {
     return (
       <Popover
