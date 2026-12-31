@@ -234,15 +234,8 @@ Wick.GUIElement.FRAME_LARGE_H = 52;
 { // initialize frame size
     const _savedFrameWidth = parseInt(localStorage.getItem('candlestickFrameWidth')); // current frame size storage
     let initialSize;
-
-    if (_savedFrameWidth) { // user has already visited before, without clearing storage
-        initialSize = _savedFrameWidth;
-    } else { // user has never used editor, or cleared storage
-        // choose larger frames if using a tablet
-        const userAgent = navigator.userAgent.toLowerCase();
-        const isTablet = /(ipad|tablet|(android(?!.*mobile))|(windows(?!.*phone)(.*touch))|kindle|playbook|silk|(puffin(?!.*(IP|AP|WP))))/.test(userAgent);
-        initialSize = isTablet ? Wick.GUIElement.FRAME_LARGE_W : Wick.GUIElement.FRAME_NORMAL_W;
-    }
+    if (_savedFrameWidth) initialSize = _savedFrameWidth;
+    else initialSize = Wick.GUIElement.FRAME_NORMAL_W;
     Wick.GUIElement.setFrameSize(initialSize);
 }
 
