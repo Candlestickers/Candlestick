@@ -186,8 +186,10 @@ class EditorCore extends Component {
      * Moves the active timeline's playhead forward one frame.
      */
     movePlayheadForwards = () => {
-        this.project.focus.timeline.playheadPosition++;
+        const prevPlayheadPosition = this.project.focus.timeline.playheadPosition++;
         this.project.guiElement.checkForPlayheadAutoscroll();
+        if (prevPlayheadPosition !== this.project.focus.timeline.playheadPosition)
+            this.project.playAudioScrubSounds();
         this.project.view.render();
         this.project.guiElement.draw();
     }
@@ -196,8 +198,10 @@ class EditorCore extends Component {
      * Moves the active timeline's playhead backwards one frame.
      */
     movePlayheadBackwards = () => {
-        this.project.focus.timeline.playheadPosition--;
+        const prevPlayheadPosition = this.project.focus.timeline.playheadPosition--;
         this.project.guiElement.checkForPlayheadAutoscroll();
+        if (prevPlayheadPosition !== this.project.focus.timeline.playheadPosition)
+            this.project.playAudioScrubSounds();
         this.project.view.render();
         this.project.guiElement.draw();
     }
@@ -1564,8 +1568,18 @@ class EditorCore extends Component {
             });
         }
 
-        let onError = (message) => {
-            console.error("Video Render had an error with message: ", message);
+        // stop the exporter 
+        let onError = (error) => {
+            console.error('Video export failed:', error);
+            const message = 'Video export failed. Please try again. Error details are in the browser console.';
+            this.hideWaitOverlay();
+            this.setState({
+                exporting: false,
+                renderProgress: 0,
+                renderStatusMessage: message,
+            });
+            if (this.state.activeModalName === 'ExportMedia') this.closeActiveModal();
+            this.updateToast(toastID, { type: 'error', text: message });
         }
 
         let onFinish = (message) => {
@@ -1581,20 +1595,16 @@ class EditorCore extends Component {
         }
 
         // this.showWaitOverlay('Rendering video...');
-        VideoExport.renderVideo({
+        return VideoExport.renderVideo({
             project: this.project,
             width: args.width,
             height: args.height,
             onProgress: onProgress,
-            onError: () => {
-                this.hideWaitOverlay();
-                onError();
-            },
             onFinish: () => {
                 this.hideWaitOverlay();
                 onFinish();
             },
-        });
+        }).catch(onError);
     }
     /**
    * Export the current project as a video.

@@ -40,7 +40,7 @@ class BuiltinLibrary extends Component {
     if (window.__TAURI__) {
       return 'builtinlibrary/'; // resources folder will be flattened
     }
-    return import.meta.env.VITE_PUBLIC_URL + 'builtinlibrary/';
+    return import.meta.env.BASE_URL + 'builtinlibrary/';
   }
 
   render() {
@@ -133,6 +133,7 @@ class BuiltinLibrary extends Component {
             alt='Builtin Asset Icon'
             src={BuiltinLibrary.ROOT_ASSET_PATH + asset.icon}
             className='builtin-library-asset-icon'
+            draggable="false"
             />
         </div>
 

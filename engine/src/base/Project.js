@@ -63,6 +63,7 @@ Wick.Project = class extends Wick.Base {
         this._internalErrorMessages = [];
 
         this.soundsPlayed = []; // List of all sounds that have been played during this play through of the project.
+        this.audioScrubSounds = []; // List of all sounds currently being played by audio scrubbing.
 
         this._mouseTargets = [];
 
@@ -1178,6 +1179,8 @@ orderDynamicFrames() {
             });
         });
 
+        // Switch to cursor tool so we can interact with the selection
+        this.activeTool = 'cursor';
         this.selection.selectMultipleObjects(objectsToAdd);
     }
     
@@ -1444,6 +1447,86 @@ orderDynamicFrames() {
         return this._muted;
     }
 
+    playAudioScrubSounds () {
+        // don't play scrub sounds if project is running or scrubbing is disabled
+        if (this.playing || !this.toolSettings.getSetting('audioScrubbingEnabled')) {
+            this.stopAudioScrubSounds();
+            return;
+        }
+
+        const FADE_MS = 17;
+        const SCRUB_MS = Math.max(1000 / this.project.framerate, 33);
+
+        // fade out all past scrub sounds that aren't already fading out
+        // slice to use shallow copy and allow deleting items
+        this.audioScrubSounds.slice().forEach(soundObj => {
+            // if a stopTimeoutID isn't set, the fade-out hasn't started yet
+            if (soundObj.stopTimeoutID === null) {
+                // fade out early
+                clearTimeout(soundObj.fadeOutTimeoutID);
+                soundObj.fadeOut();
+            }
+        });
+
+        // create/play new scrub sounds at this location
+        this.activeTimeline.layers.forEach(layer => {
+            const frame = layer.activeFrame;
+            if (!frame || !frame.sound) return;
+
+            const soundAsset = frame.sound;
+            const options = {
+                seekMS: frame.playheadSoundOffsetMS + frame.soundStart - FADE_MS/2,
+                volume: frame.soundVolume,
+                loop: frame.soundLoop
+            };
+            const soundID = soundAsset.play(options);
+            if (soundID === undefined) return;
+
+            soundAsset._howl.fade(0, options.volume, FADE_MS, soundID);
+
+            const soundObj = {
+                project: this,
+                soundAsset,
+                soundID,
+                fadeOutTimeoutID: null,
+                stopTimeoutID: null,
+                fadeOut() {
+                    if (this.stopTimeoutID !== null) return;
+                    clearTimeout(this.fadeOutTimeoutID);
+                    this.fadeOutTimeoutID = null;
+                    // fade from current volume to zero, in case fade-out occurs during fade-in
+                    const currentVolume = soundAsset._howl.volume(this.soundID);
+                    soundAsset._howl.fade(currentVolume, 0, FADE_MS, this.soundID);
+                    // stop/remove sound when done
+                    this.stopTimeoutID = setTimeout(() => {
+                        this.project._stopAudioScrubSound(this);
+                    }, FADE_MS);
+                }
+            };
+
+            // schedule fade out
+            soundObj.fadeOutTimeoutID = setTimeout(() => {
+                soundObj.fadeOut();
+            }, SCRUB_MS);
+            // add to all scrub sounds
+            this.audioScrubSounds.push(soundObj);
+        });
+    }
+
+    _stopAudioScrubSound(soundObj) {
+        const index = this.audioScrubSounds.indexOf(soundObj); if (index === -1) return;
+
+        clearTimeout(soundObj.fadeOutTimeoutID);
+        clearTimeout(soundObj.stopTimeoutID);
+        soundObj.soundAsset.stop(soundObj.soundID);
+        this.audioScrubSounds.splice(index, 1);
+    }
+
+    stopAudioScrubSounds () {
+        // slice to use shallow copy and allow deleting items
+        this.audioScrubSounds.slice().forEach(soundObj => this._stopAudioScrubSound(soundObj));
+    }
+
     /**
      * Should the project render black bars around the canvas area?
      * (These only show up if the size of the window/element that the project
@@ -1572,6 +1655,7 @@ orderDynamicFrames() {
 
         this._playing = true;
         this.view.paper.view.autoUpdate = false;
+        this.stopAudioScrubSounds();
         this.orderDynamicFrames();
         if (this._tickIntervalID) {
             this.stop();
@@ -1913,41 +1997,61 @@ orderDynamicFrames() {
 
         var frameImages = [];
         var numMaxFrameImages = renderCopy.focus.timeline.length;
+        var restored = false;
+        var restore = () => {
+            if (restored) return;
+            restored = true;
+            renderCopy.view.paper.view.autoUpdate = true;
+            this.view.canvasContainer = oldCanvasContainer;
+            this.view.resize();
+            this.history.loadSnapshot('before-gif-render');
+            this.publishedMode = false;
+            this.view.render();
+            window.document.body.removeChild(container);
+        };
+        var advance = () => {
+            var currentPos = renderCopy.focus.timeline.playheadPosition;
+            args.onProgress(currentPos, numMaxFrameImages);
+            if (currentPos >= numMaxFrameImages) {
+                restore();
+                args.onFinish(frameImages);
+            } else {
+                var oldPlayhead = renderCopy.activeTimeline.playheadPosition;
+                renderCopy.tick();
+                renderCopy.activeTimeline.playheadPosition = oldPlayhead + 1;
+                renderFrame();
+            }
+        };
+        var fail = error => {
+            restore();
+            if (args.onError) args.onError(error);
+            else console.error(error);
+        };
         var renderFrame = () => {
+            // Streaming consumers finish processing this compressed frame before
+            // the next canvas render. GIF/image callers keep the existing API.
+            if (args.onFrame) {
+                try {
+                    renderCopy.view.render();
+                    renderCopy.view.paper.view.update();
+                    renderCopy.view.canvas.toBlob(blob => {
+                        if (!blob) { fail(new Error('Failed to capture video frame')); return; }
+                        Promise.resolve().then(() => args.onFrame(blob)).then(advance).catch(fail);
+                    }, args.imageType);
+                } catch (error) {
+                    fail(error);
+                }
+                return;
+            }
             var frameImage = new Image();
-
             frameImage.onload = () => {
                 frameImages.push(frameImage);
-
-                var currentPos = renderCopy.focus.timeline.playheadPosition;
-                args.onProgress(currentPos, numMaxFrameImages);
-
-                if (currentPos >= numMaxFrameImages) {
-                    // reset autoUpdate back to normal
-                    renderCopy.view.paper.view.autoUpdate = true;
-
-                    this.view.canvasContainer = oldCanvasContainer;
-                    this.view.resize();
-
-                    this.history.loadSnapshot('before-gif-render');
-                    this.publishedMode = false;
-                    this.view.render();
-
-                    window.document.body.removeChild(container);
-
-                    args.onFinish(frameImages);
-                } else {
-                    var oldPlayhead = renderCopy.activeTimeline.playheadPosition
-                    renderCopy.tick();
-                    renderCopy.activeTimeline.playheadPosition = oldPlayhead + 1;
-                    renderFrame();
-                }
-            }
-
+                advance();
+            };
             renderCopy.view.render();
             renderCopy.view.paper.view.update();
             frameImage.src = renderCopy.view.canvas.toDataURL(args.imageType);
-        }
+        };
 
         renderFrame();
     }
@@ -2053,6 +2157,7 @@ orderDynamicFrames() {
             callback: callback,
             soundInfo: args.soundInfo ? args.soundInfo : undefined,
             onProgress: args.onProgress,
+            onError: args.onError,
         });
     }
 
