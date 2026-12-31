@@ -132,9 +132,13 @@ class Inspector extends Component {
       "multiimageasset": "Multi-Asset Image",
       "unknown": "", // <-- note to self, this is the state when nothing is selected
     }
-  }
 
-  brushFileInputRef = React.createRef();
+    this.openBrushFile = window.createFileInput({
+      accept: '.cbrush,.json',
+      onChange: this.handleBrushFileImport,
+      resetInput: true,
+    });
+  }
 
   componentDidMount() {
     Hook(window.console, this.handleConsoleLog, false);
@@ -1082,12 +1086,7 @@ class Inspector extends Component {
     this.setState({ selectedBrushIndex: null, isEditingBrush: true, showNewBrushMenu: false });
   }
 
-  importBrush = () => {
-    if (this.brushFileInputRef.current) this.brushFileInputRef.current.click();
-  }
-
   handleBrushFileImport = (e) => {
-    const input = this.brushFileInputRef.current;
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const fileName = file.name;
@@ -1127,8 +1126,6 @@ class Inspector extends Component {
           className: 'warning-toast-background', bodyClassName: 'warning-toast-body',
         });
       }
-      // Reset so the same file can be re-imported
-      if (input) input.value = '';
     };
     reader.readAsText(file);
   }
@@ -1487,7 +1484,7 @@ class Inspector extends Component {
               moveBrush={this.moveBrush}
 
               startNewBrush={this.startNewBrush}
-              importBrush={this.importBrush}
+              importBrush={this.openBrushFile}
 
               showBrushModes={this.state.showBrushModes}
               toggleBrushModes={this.toggleBrushModes}
@@ -1498,8 +1495,6 @@ class Inspector extends Component {
               deleteSelectedShape={this.deleteSelectedShape}
 
               exportBrush={this.exportBrush}
-              brushFileInputRef={this.brushFileInputRef}
-              handleBrushFileImport={this.handleBrushFileImport}
             />
           </div>
         </div>

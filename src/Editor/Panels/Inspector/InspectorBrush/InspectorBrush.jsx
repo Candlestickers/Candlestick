@@ -52,8 +52,7 @@ export default function InspectorBrush ({
   deleteBrush, duplicateBrush, moveBrush, exportBrush,
   startNewBrush, importBrush,
   showBrushModes, toggleBrushModes, closeBrushModes,
-  removedShapes, customShapes, deleteSelectedShape,
-  brushFileInputRef, handleBrushFileImport
+  removedShapes, customShapes, deleteSelectedShape
 }) {
   const brushPreviewRef = useRef(null);
   useEffect(() => {
@@ -326,14 +325,6 @@ export default function InspectorBrush ({
   return (
     <div>
       {isEditingBrush ? renderBrushEditing() : renderBrushBrowsing()}
-      {/* Hidden file input for importing .cbrush files */}
-      <input
-        type="file"
-        accept=".cbrush,.json"
-        ref={brushFileInputRef}
-        style={{ display: 'none' }}
-        onChange={handleBrushFileImport}
-      />
     </div>
   );
 }
