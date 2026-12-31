@@ -143,7 +143,8 @@ class VideoExport {
 
     ffmpeg.on('progress', ({ progress }) => {
       let pct = EXPORT_VIDEO_START + Math.round(progress * 25)
-      onProgress && onProgress('Encoding: ' + Math.round(progress * 100) + '%', Math.min(pct, 95))
+       let messages = ["Setting candles up", "Looking at the stars", "Thinking heavily", "Looking for bits", "Fishing memories", "Brighting up", "Enlightening the mood"]
+      onProgress && onProgress(`${messages[Math.floor(Math.random()*messages.length)]}: ` + Math.round(progress * 100) + '%', Math.min(pct, 95))
     })
 
     onProgress && onProgress('Loading video encoder...', EXPORT_VIDEO_START)
