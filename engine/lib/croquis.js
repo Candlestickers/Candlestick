@@ -1386,6 +1386,15 @@ Croquis.Brush = function () {
             imageRatio = 1;
             drawFunction = drawCircle;
         }
+        else if (typeof value === 'function') {
+            transformedImage = image = null;
+            imageRatio = 1;
+            drawFunction = function (width) {
+                context.fillStyle = color;
+                context.globalAlpha = flow;
+                value(context, width);
+            };
+        }
         else if (value != image) {
             image = value;
             imageRatio = image.height / image.width;

@@ -41,7 +41,6 @@ import { toast } from 'react-toastify';
 
 import { Console, Hook, Unhook } from 'console-feed';
 import InspectorBrush, { BRUSH_SHAPES, DEFAULT_BRUSHES, DEFAULT_BRUSH_PROPS } from './InspectorBrush/InspectorBrush';
-import { drawBrushPreview } from './InspectorBrush/InspectorBrushPreview';
 // import { useEffect, useState } from 'react';
 
 window.EditorGradientColorSwapState = false;
@@ -60,6 +59,7 @@ class Inspector extends Component {
       customShapes: [],
       removedShapes: [],
     };
+    this._brushIDCounter = 0;
 
     this.handleConsoleLog = (log) => {
       this.setState((state) => ({
@@ -132,14 +132,16 @@ class Inspector extends Component {
       "multiimageasset": "Multi-Asset Image",
       "unknown": "", // <-- note to self, this is the state when nothing is selected
     }
-  }
 
-  brushPreviewRef = React.createRef();
-  brushFileInputRef = React.createRef();
+    this.openBrushFile = window.createFileInput({
+      accept: '.cbrush,.json',
+      onChange: this.handleBrushFileImport,
+      resetInput: true,
+    });
+  }
 
   componentDidMount() {
     Hook(window.console, this.handleConsoleLog, false);
-    if (this.props.activeTool === 'brush') this.updateBrushPreview();
     localForage.getItem('WICK.CUSTOM_SHAPES').then(shapes => {
       if (shapes && Array.isArray(shapes)) {
         this.setCustomShapes(shapes);
@@ -151,9 +153,14 @@ class Inspector extends Component {
       }
     });
     localForage.getItem('WICK.BRUSHPRESETS').then(saved => {
-      const brushes = (saved && Array.isArray(saved) && saved.length > 0) ? saved : DEFAULT_BRUSHES;
+      const savedBrushes = (saved && Array.isArray(saved) && saved.length > 0) ? saved : DEFAULT_BRUSHES;
+      const brushes = (savedBrushes.some(brush => (brush && brush.isPresetBrush)))
+        ? savedBrushes
+        : [...DEFAULT_BRUSHES, ...savedBrushes];
+      brushes.forEach(brush => { brush.reactID = this._brushIDCounter++; });
       localForage.getItem('WICK.BRUSHPRESETS.selectedIndex').then(idx => {
-        const validIdx = (typeof idx === 'number' && idx >= 0 && idx < brushes.length) ? idx : null;
+        const validIdx = (typeof idx === 'number' && idx >= 0 && idx < brushes.length) ? idx : 
+          (DEFAULT_BRUSHES.length > 0 ? 0 : null);
         // Restore visual selection only — ToolSettings already restores each
         // individual setting (brushSize, brushResolution, etc.) from its own
         // localforage keys, so calling applyBrush here would race and overwrite them.
@@ -173,8 +180,10 @@ class Inspector extends Component {
 
     if (this.props.activeTool === 'brush') {
       const justSwitchedToBrush = prevProps.activeTool !== 'brush';
-      if (justSwitchedToBrush) this._lastPreviewSettings = null;
-      if (this.previewSettingsHaveChanged()) this.updateBrushPreview();
+      if (justSwitchedToBrush) {
+        const selectedBrush = this.state.savedBrushes[this.state.selectedBrushIndex];
+        if (!this.state.isEditingBrush && selectedBrush) this.applyBrush(selectedBrush);
+      }
     }
 
   }
@@ -1028,13 +1037,11 @@ class Inspector extends Component {
   getBrushPropertySettings = () => {
     return {
       shape: this.props.getToolSetting('brushShape'),
-      brushSize: this.props.getToolSetting('brushSize'),
       brushResolution: this.props.getToolSetting('brushResolution'),
       brushSpacing: this.props.getToolSetting('brushSpacing'),
       brushScatterAmount: this.props.getToolSetting('brushScatterAmount'),
       brushRotationMode: this.props.getToolSetting('brushRotationMode'),
       brushRotationOffset: this.props.getToolSetting('brushRotationOffset'),
-      brushStabilizerWeight: this.props.getToolSetting('brushStabilizerWeight'),
     };
   }
 
@@ -1056,25 +1063,6 @@ class Inspector extends Component {
       brushResolution: this.props.getToolSetting('brushResolution') ?? DEFAULT_BRUSH_PROPS.brushResolution,
       fillColorRgba: brushColor
     };
-  }
-  previewSettingsHaveChanged = () => {
-      const keys = [
-        'brushShape', 'brushSpacing', 'brushScatterAmount',
-        'brushRotationMode', 'brushRotationOffset', 'brushResolution'
-      ];
-      const last = this._lastPreviewSettings;
-      const currColor = this.props.getToolSetting('fillColor');
-      const colorChanged = !last || (currColor && currColor.rgba) !== last.fillColorRgba;
-      const settingChanged = !last || keys.some(k => this.props.getToolSetting(k) !== last[k]);
-      return colorChanged || settingChanged;
-  }
-  updateBrushPreview = () => {
-    drawBrushPreview(this.brushPreviewRef.current, {
-      snapshotCurrentSettings: () => {
-        this._lastPreviewSettings = this.getBrushPreviewSettings();
-        return this._lastPreviewSettings;
-      }
-    });
   }
 
   toggleBrushModes = () => {
@@ -1098,12 +1086,7 @@ class Inspector extends Component {
     this.setState({ selectedBrushIndex: null, isEditingBrush: true, showNewBrushMenu: false });
   }
 
-  importBrush = () => {
-    if (this.brushFileInputRef.current) this.brushFileInputRef.current.click();
-  }
-
   handleBrushFileImport = (e) => {
-    const input = this.brushFileInputRef.current;
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const fileName = file.name;
@@ -1123,14 +1106,12 @@ class Inspector extends Component {
         const newBrush = {
           name: brush.name || fileName.replace(/\.cbrush$/i, '') || 'Imported Brush',
           shape: resolvedShape || DEFAULT_BRUSH_PROPS.shape,
-          brushSize: brush.brushSize ?? DEFAULT_BRUSH_PROPS.brushSize,
           brushResolution: brush.brushResolution ?? DEFAULT_BRUSH_PROPS.brushResolution,
           brushSpacing: brush.brushSpacing ?? DEFAULT_BRUSH_PROPS.brushSpacing,
           brushScatterAmount: brush.brushScatterAmount ?? DEFAULT_BRUSH_PROPS.brushScatterAmount,
           brushRotationMode: brush.brushRotationMode ?? DEFAULT_BRUSH_PROPS.brushRotationMode,
           brushRotationOffset: brush.brushRotationOffset ?? DEFAULT_BRUSH_PROPS.brushRotationOffset,
-          brushStabilizerWeight: brush.brushStabilizerWeight ?? DEFAULT_BRUSH_PROPS.brushStabilizerWeight,
-          fillColorRgba: brush.fillColorRgba || DEFAULT_BRUSH_PROPS.fillColorRgba,
+          reactID: this._brushIDCounter++
         };
         const updated = [...this.state.savedBrushes, newBrush];
         const newIndex = updated.length - 1;
@@ -1145,8 +1126,6 @@ class Inspector extends Component {
           className: 'warning-toast-background', bodyClassName: 'warning-toast-body',
         });
       }
-      // Reset so the same file can be re-imported
-      if (input) input.value = '';
     };
     reader.readAsText(file);
   }
@@ -1154,6 +1133,8 @@ class Inspector extends Component {
   exportBrush = (brush) => {
     if (!brush) return;
     const exportData = { ...brush };
+    delete exportData.isPresetBrush;
+    delete exportData.reactID;
     // Embed custom shape data so it can be re-imported on another machine
     if (brush.shape && brush.shape.startsWith('custom_')) {
       const shapeData = this.state.customShapes.find(cs => cs.id === brush.shape);
@@ -1172,6 +1153,7 @@ class Inspector extends Component {
   deleteSelectedShape = () => {
     const shape = this.props.getToolSetting('brushShape');
     if (!shape) return;
+    if (shape === 'circle') return;
     // Block deletion if any saved preset uses this shape
     const inUse = this.state.savedBrushes.some(b => b.shape === shape);
     if (inUse) {
@@ -1211,12 +1193,14 @@ class Inspector extends Component {
     this.props.setToolSetting('brushShape', nextShape.id);
   }
 
-  deleteSelectedBrush = () => {
-    const { savedBrushes, selectedBrushIndex } = this.state;
-    if (selectedBrushIndex === null) return;
+  deleteBrush = (index) => {
+    const savedBrushes = this.state.savedBrushes;
+    if (!index) index = this.state.selectedBrushIndex;
+    if (index === null) return;
+    if (savedBrushes[index].isPresetBrush) return;
     if (savedBrushes.length <= 1) return; // keep at least one preset
-    const updated = savedBrushes.filter((_, i) => i !== selectedBrushIndex);
-    const newIndex = Math.min(selectedBrushIndex, updated.length - 1);
+    const updated = savedBrushes.filter((_, i) => i !== index);
+    const newIndex = Math.min(index, updated.length - 1);
     this.setState({ savedBrushes: updated, selectedBrushIndex: newIndex });
     localForage.setItem('WICK.BRUSHPRESETS', updated);
     localForage.setItem('WICK.BRUSHPRESETS.selectedIndex', newIndex);
@@ -1230,6 +1214,8 @@ class Inspector extends Component {
       name: selectedBrushIndex !== null ? savedBrushes[selectedBrushIndex].name : `Brush ${savedBrushes.length + 1}`,
       ...this.getBrushPropertySettings(),
       fillColorRgba: (() => { try { return this.props.getToolSetting('fillColor').rgba; } catch(e) { return '#000000'; } })(),
+      isPresetBrush: savedBrushes[selectedBrushIndex]?.isPresetBrush,
+      reactID: selectedBrushIndex !== null ? savedBrushes[selectedBrushIndex].reactID : this._brushIDCounter++
     };
     if (selectedBrushIndex !== null) {
       const updated = [...savedBrushes];
@@ -1246,15 +1232,38 @@ class Inspector extends Component {
     }
   }
 
+  duplicateBrush = (brush) => {
+    const { savedBrushes } = this.state;
+    const brushData = {
+      ...brush,
+      isPresetBrush: false,
+      reactID: this._brushIDCounter++
+    };
+    
+    const newIndex = savedBrushes.length;
+    const updated = [...savedBrushes, brushData];
+    this.setState({ savedBrushes: updated, selectedBrushIndex: newIndex });
+    localForage.setItem('WICK.BRUSHPRESETS', updated);
+    localForage.setItem('WICK.BRUSHPRESETS.selectedIndex', newIndex);
+  }
+  
+  moveBrush = (index, newIndex) => {
+    const updated = [...this.state.savedBrushes];
+    if (index >= updated.length || newIndex >= updated.length) return;
+    const brush = updated.splice(index, 1)[0];
+    updated.splice(newIndex, 0, brush);
+    this.setState({ savedBrushes: updated, selectedBrushIndex: newIndex });
+    localForage.setItem('WICK.BRUSHPRESETS', updated);
+    localForage.setItem('WICK.BRUSHPRESETS.selectedIndex', newIndex);
+  }
+
   applyBrush = (brush) => {
     this.props.setToolSetting('brushShape', brush.shape);
-    this.props.setToolSetting('brushSize', brush.brushSize);
     this.props.setToolSetting('brushResolution', brush.brushResolution);
     this.props.setToolSetting('brushSpacing', brush.brushSpacing);
     this.props.setToolSetting('brushScatterAmount', brush.brushScatterAmount);
     this.props.setToolSetting('brushRotationMode', brush.brushRotationMode);
     this.props.setToolSetting('brushRotationOffset', brush.brushRotationOffset);
-    this.props.setToolSetting('brushStabilizerWeight', brush.brushStabilizerWeight);
   }
 
   // Snapshot the live brush settings right before entering edit mode, so
@@ -1439,14 +1448,14 @@ class Inspector extends Component {
       return (
         <div className="docked-pane inspector" aria-label="Inspector Panel">
           <div className="inspector-title-container">
-            <InspectorTitle type="brush" title={(() => { const { savedBrushes, selectedBrushIndex } = this.state; return (selectedBrushIndex !== null && savedBrushes[selectedBrushIndex]?.name) || 'Brush Sets'; })()} />
+            <InspectorTitle type="brush" title="Brush Tool" />
           </div>
           <div className="inspector-body">
             <InspectorBrush
               getToolSetting={this.props.getToolSetting}
               getToolSettingRestrictions={this.props.getToolSettingRestrictions}
               setToolSetting={this.props.setToolSetting}
-              brushPreviewRef={this.brushPreviewRef}
+              brushPreviewSettings={this.getBrushPreviewSettings()}
 
               isEditingBrush={this.state.isEditingBrush}
               editBrush={() => {
@@ -1465,17 +1474,17 @@ class Inspector extends Component {
               }}
               renameSelectedBrush={(name) => {
                 if (this.state.selectedBrushIndex === null) return;
+                if (this.state.savedBrushes[this.state.selectedBrushIndex].isPresetBrush) return;
                 const updated = [...this.state.savedBrushes];
                 updated[this.state.selectedBrushIndex] = { ...updated[this.state.selectedBrushIndex], name };
                 this.setState({ savedBrushes: updated });
               }}
-              deleteSelectedBrush={this.deleteSelectedBrush}
+              deleteBrush={this.deleteBrush}
+              duplicateBrush={this.duplicateBrush}
+              moveBrush={this.moveBrush}
 
-              showNewBrushMenu={this.state.showNewBrushMenu}
-              toggleNewBrushMenu={this.toggleNewBrushMenu}
-              closeNewBrushMenu={this.closeNewBrushMenu}
               startNewBrush={this.startNewBrush}
-              importBrush={this.importBrush}
+              importBrush={this.openBrushFile}
 
               showBrushModes={this.state.showBrushModes}
               toggleBrushModes={this.toggleBrushModes}
@@ -1485,17 +1494,7 @@ class Inspector extends Component {
               customShapes={this.state.customShapes}
               deleteSelectedShape={this.deleteSelectedShape}
 
-              downloadBrush={() => {
-                const brush = this.state.selectedBrushIndex !== null
-                  ? this.state.savedBrushes[this.state.selectedBrushIndex]
-                  : {
-                      name: 'brush',
-                      ...this.getBrushPropertySettings()
-                    };
-                this.exportBrush(brush);
-              }}
-              brushFileInputRef={this.brushFileInputRef}
-              handleBrushFileImport={this.handleBrushFileImport}
+              exportBrush={this.exportBrush}
             />
           </div>
         </div>
