@@ -63,6 +63,7 @@ Wick.Project = class extends Wick.Base {
         this._internalErrorMessages = [];
 
         this.soundsPlayed = []; // List of all sounds that have been played during this play through of the project.
+        this.audioScrubSounds = []; // List of all sounds currently being played by audio scrubbing.
 
         this._mouseTargets = [];
 
@@ -1591,6 +1592,86 @@ orderDynamicFrames() {
         return this._muted;
     }
 
+    playAudioScrubSounds () {
+        // don't play scrub sounds if project is running or scrubbing is disabled
+        if (this.playing || !this.toolSettings.getSetting('audioScrubbingEnabled')) {
+            this.stopAudioScrubSounds();
+            return;
+        }
+
+        const FADE_MS = 17;
+        const SCRUB_MS = Math.max(1000 / this.project.framerate, 33);
+
+        // fade out all past scrub sounds that aren't already fading out
+        // slice to use shallow copy and allow deleting items
+        this.audioScrubSounds.slice().forEach(soundObj => {
+            // if a stopTimeoutID isn't set, the fade-out hasn't started yet
+            if (soundObj.stopTimeoutID === null) {
+                // fade out early
+                clearTimeout(soundObj.fadeOutTimeoutID);
+                soundObj.fadeOut();
+            }
+        });
+
+        // create/play new scrub sounds at this location
+        this.activeTimeline.layers.forEach(layer => {
+            const frame = layer.activeFrame;
+            if (!frame || !frame.sound) return;
+
+            const soundAsset = frame.sound;
+            const options = {
+                seekMS: frame.playheadSoundOffsetMS + frame.soundStart - FADE_MS/2,
+                volume: frame.soundVolume,
+                loop: frame.soundLoop
+            };
+            const soundID = soundAsset.play(options);
+            if (soundID === undefined) return;
+
+            soundAsset._howl.fade(0, options.volume, FADE_MS, soundID);
+
+            const soundObj = {
+                project: this,
+                soundAsset,
+                soundID,
+                fadeOutTimeoutID: null,
+                stopTimeoutID: null,
+                fadeOut() {
+                    if (this.stopTimeoutID !== null) return;
+                    clearTimeout(this.fadeOutTimeoutID);
+                    this.fadeOutTimeoutID = null;
+                    // fade from current volume to zero, in case fade-out occurs during fade-in
+                    const currentVolume = soundAsset._howl.volume(this.soundID);
+                    soundAsset._howl.fade(currentVolume, 0, FADE_MS, this.soundID);
+                    // stop/remove sound when done
+                    this.stopTimeoutID = setTimeout(() => {
+                        this.project._stopAudioScrubSound(this);
+                    }, FADE_MS);
+                }
+            };
+
+            // schedule fade out
+            soundObj.fadeOutTimeoutID = setTimeout(() => {
+                soundObj.fadeOut();
+            }, SCRUB_MS);
+            // add to all scrub sounds
+            this.audioScrubSounds.push(soundObj);
+        });
+    }
+
+    _stopAudioScrubSound(soundObj) {
+        const index = this.audioScrubSounds.indexOf(soundObj); if (index === -1) return;
+
+        clearTimeout(soundObj.fadeOutTimeoutID);
+        clearTimeout(soundObj.stopTimeoutID);
+        soundObj.soundAsset.stop(soundObj.soundID);
+        this.audioScrubSounds.splice(index, 1);
+    }
+
+    stopAudioScrubSounds () {
+        // slice to use shallow copy and allow deleting items
+        this.audioScrubSounds.slice().forEach(soundObj => this._stopAudioScrubSound(soundObj));
+    }
+
     /**
      * Should the project render black bars around the canvas area?
      * (These only show up if the size of the window/element that the project
@@ -1719,6 +1800,7 @@ orderDynamicFrames() {
 
         this._playing = true;
         this.view.paper.view.autoUpdate = false;
+        this.stopAudioScrubSounds();
         this.orderDynamicFrames();
         if (this._tickIntervalID) {
             this.stop();

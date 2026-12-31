@@ -186,8 +186,10 @@ class EditorCore extends Component {
      * Moves the active timeline's playhead forward one frame.
      */
     movePlayheadForwards = () => {
-        this.project.focus.timeline.playheadPosition++;
+        const prevPlayheadPosition = this.project.focus.timeline.playheadPosition++;
         this.project.guiElement.checkForPlayheadAutoscroll();
+        if (prevPlayheadPosition !== this.project.focus.timeline.playheadPosition)
+            this.project.playAudioScrubSounds();
         this.project.view.render();
         this.project.guiElement.draw();
     }
@@ -196,8 +198,10 @@ class EditorCore extends Component {
      * Moves the active timeline's playhead backwards one frame.
      */
     movePlayheadBackwards = () => {
-        this.project.focus.timeline.playheadPosition--;
+        const prevPlayheadPosition = this.project.focus.timeline.playheadPosition--;
         this.project.guiElement.checkForPlayheadAutoscroll();
+        if (prevPlayheadPosition !== this.project.focus.timeline.playheadPosition)
+            this.project.playAudioScrubSounds();
         this.project.view.render();
         this.project.guiElement.draw();
     }
