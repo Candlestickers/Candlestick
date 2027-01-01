@@ -1061,6 +1061,7 @@ class Editor extends EditorCore {
 
 
     get isMobileLandscape() {
+        if (window.screen.orientation?.type?.startsWith('portrait')) return false;
         return isMobile && window.innerWidth > window.innerHeight && window.innerHeight < 600;
     }
 
