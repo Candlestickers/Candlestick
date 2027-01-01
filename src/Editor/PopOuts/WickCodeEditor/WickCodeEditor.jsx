@@ -144,8 +144,8 @@ export default function WickCodeEditor(props) {
    */
   function scriptOnChange(newScript) {
     if (props.script) {
-      props.requestAutosave();
       props.script.updateScript(props.scriptToEdit, newScript);
+      props.requestAutosave();
       props.onScriptUpdate(newScript);
     }
   }

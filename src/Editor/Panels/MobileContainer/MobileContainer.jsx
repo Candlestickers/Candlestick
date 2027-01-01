@@ -18,12 +18,15 @@
  */
 
 import React, { Component, Fragment } from 'react';
+import { createPortal } from 'react-dom';
 import './_mobilecontainer.scss';
 
 import MobileTabbedInterface from '../../Util/MobileTabbedInterface/MobileTabbedInterface';
 import Timeline from '../Timeline/Timeline';
 import Inspector from '../Inspector/Inspector';
+import InspectorShapes, { shapeTools } from '../Inspector/InspectorShapes';
 import brushIcon from 'resources/toolbar-icons/brush.svg';
+import shapesIcon from 'resources/toolbar-icons/shapes.svg';
 import MobileInspector, { inspectorTabs } from './MobileInspector/MobileInspector'
 import MobileAssetLibrary from './MobileAssetLibrary/MobileAssetLibrary';
 //import AssetLibrary from '../AssetLibrary/AssetLibrary';
@@ -49,7 +52,8 @@ class MobileContainer extends Component {
         const availableTabs = MobileContainer.getAvailableTabs(props);
         this.state = {
             availableTabs,
-            selectedTab: availableTabs.includes('brush') ? 'brush' : 'timeline',
+            sideCollapsed: true,
+            selectedTab: availableTabs.find(tab => tab === 'brush' || tab === 'shapes') || 'timeline',
         };
     }
 
@@ -59,21 +63,49 @@ class MobileContainer extends Component {
         if (inspectorContent && inspectorContent.length > 0) tabs.push('inspector');
         if (props.selectionIsScriptable()) tabs.push('code');
         if (props.activeTool === 'brush') tabs.push('brush');
+        if (shapeTools.includes(props.activeTool)) tabs.push('shapes');
         tabs.push('asset');
         return tabs;
     }
 
     static getDerivedStateFromProps(props, state) {
         const availableTabs = MobileContainer.getAvailableTabs(props);
-        // Prefer Brush, then Inspector, when multiple panels appear together.
-        const addedTab = ['brush', 'inspector', 'code'].find(tab =>
+        // Prefer the active tool when several panels appear together.
+        const addedTab = ['brush', 'shapes', 'inspector', 'code'].find(tab =>
             availableTabs.includes(tab) && !state.availableTabs.includes(tab));
+        // dont interrupt selections that occue in timeline
+        if (state.selectedTab === 'timeline' && (addedTab === 'inspector' || addedTab === 'code') &&
+            props.project.selection.location === 'Timeline') {
+            return { availableTabs };
+        }
         const selectedTab = addedTab || (availableTabs.includes(state.selectedTab)
             ? state.selectedTab : 'timeline');
         if (availableTabs.join() !== state.availableTabs.join() || selectedTab !== state.selectedTab) {
-            return { availableTabs, selectedTab };
+            return { availableTabs, selectedTab, sideCollapsed: state.sideCollapsed || selectedTab === 'timeline' };
         }
         return null;
+    }
+
+    // Reopen an existing tab only on explicit tool selection, not on timeline edits.
+    onToolSelected = tool => {
+        if (shapeTools.includes(tool) && this.state.availableTabs.includes('shapes') &&
+            this.state.selectedTab !== 'shapes') {
+            this.setState({ selectedTab: 'shapes' });
+        }
+    }
+
+    onTabSelect = selectedTab => {
+        if (this.props.sideTabBar) {
+            this.setState(state => ({
+                selectedTab,
+                sideCollapsed: selectedTab === state.selectedTab && !state.sideCollapsed,
+            }));
+            return;
+        }
+        if (selectedTab === this.state.selectedTab || this.props.collapsed) {
+            this.props.onTogglePanel();
+        }
+        this.setState({ selectedTab });
     }
 
     renderTimeline = (props) => {
@@ -167,15 +199,31 @@ class MobileContainer extends Component {
             inspector: { icon: inspectorIcon, iconActive: inspectorIconActive, iconAlt: 'inspector icon', render: () => this.renderInpector(this.props) },
             code: { icon: codeIcon, iconActive: codeIconActive, iconAlt: 'code editor icon', render: () => this.renderCode(this.props) },
             brush: { icon: brushIcon, iconActive: brushIcon, iconAlt: 'brush settings', render: () => <div className="mobile-brush-panel"><Inspector {...this.props} activeTool="brush" /></div> },
+            shapes: { icon: shapesIcon, iconActive: shapesIcon, iconAlt: 'shapes', render: () =>
+                <InspectorShapes activeTool={this.props.activeTool} setActiveTool={this.props.setActiveTool} /> },
             asset: { icon: assetIcon, iconActive: assetIconActive, iconAlt: 'asset library icon', render: () => this.renderAsset(this.props) },
         };
-        return (
-            <MobileTabbedInterface className="mobile-container"
-                selectedTab={this.state.selectedTab}
-                onTabSelect={selectedTab => this.setState({ selectedTab })}
-                tabs={this.state.availableTabs.map(label => ({ label, ...panels[label] }))}>
-                {this.state.availableTabs.map(label => <Fragment key={label}>{panels[label].render()}</Fragment>)}
+        const { availableTabs, selectedTab, sideCollapsed } = this.state;
+        const { collapsed, sideTabBar } = this.props;
+        const renderPanel = (labels, active, hidden, vertical = false) => (
+            <MobileTabbedInterface className={vertical ? 'mobile-side-panel' : 'mobile-container'}
+                vertical={vertical}
+                tabStrip={vertical && this.props.tabStrip}
+                selectedTab={active}
+                collapsed={hidden}
+                onTabSelect={this.onTabSelect}
+                tabs={labels.map(label => ({ label, ...panels[label] }))}>
+                {labels.map(label => <Fragment key={label}>{panels[label].render()}</Fragment>)}
             </MobileTabbedInterface>
+        );
+        if (!sideTabBar) return renderPanel(availableTabs, selectedTab, collapsed);
+
+        const sideTabs = availableTabs.filter(label => label !== 'timeline');
+        return (
+            <>
+                {this.renderTimeline(this.props)}
+                {createPortal(renderPanel(sideTabs, selectedTab, sideCollapsed, true), sideTabBar)}
+            </>
         );
     }
 }

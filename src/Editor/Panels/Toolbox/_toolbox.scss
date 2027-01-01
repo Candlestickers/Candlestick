@@ -32,32 +32,48 @@ $toolbox-max-button-size: 30px;
   border-top: none;
   border-right: none;
   display: flex;
-  overflow-x: hidden;
-}
-
-.tool-box-large {
-  flex-direction: row;
   align-items: center;
-  overflow: hidden; 
-}
-
-.tool-box.tool-box-medium {
-  flex-direction: column;
   overflow: hidden;
-  height: 80px; 
 }
 
-.medium-toolbox-row {
+.toolbox-tools {
   display: flex;
-  flex-direction: row;
   align-items: center;
-  border-bottom: 3px solid $editor-primary-outline;
-  width: 100%;
-  height: 50%;
+  height: 100%;
 }
 
-.medium-toolbox-row:last-child {
-  border-bottom: none;
+.tool-box-medium,
+.tool-box-large {
+  container-type: inline-size;
+
+  @container (max-width: 920px) {
+    .setting-input-container,
+    .settings-numeric-slider-icon {
+      margin-right: 0;
+    }
+  }
+}
+
+.tool-box-medium {
+  .toolbox-tools {
+    flex: 1;
+    min-width: 0;
+  }
+
+  @container (max-width: 630px) {
+    .toolbox-item:not(.color-container) {
+      margin: 0;
+      width: min(30px, 5.4cqw);
+    }
+
+    .tool-button-select-container {
+      max-width: 100%;
+    }
+
+    .toolbox-break {
+      margin: 0 3px;
+    }
+  }
 }
 
 .tool-box-container {
@@ -83,6 +99,141 @@ $toolbox-max-button-size: 30px;
 }
 .toolbox-item.mobile {
   margin-right: 0;
+}
+
+.mobile-tool-colors {
+  display: flex;
+  gap: 6px;
+  padding: 0 3px;
+
+  .btn-color-picker {
+    width: $toolbox-max-button-size * .85;
+    height: $toolbox-max-button-size * .85;
+    border-radius: 50%;
+  }
+}
+
+.mobile-tool-color-popover {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+// Tool settings and selection actions share the space before Fill and Stroke.
+.tool-box-small {
+  #settings-panel-container {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  .settings-numeric-slider {
+    margin-right: 4px;
+  }
+
+  .settings-numeric-slider-icon {
+    margin-right: 0;
+  }
+
+  .tool-collection-container,
+  .toolbox-actions-right-container,
+  .toolbox-actions-right {
+    min-width: 0;
+
+    > div {
+      min-width: 0;
+    }
+  }
+
+  .toolbox-item.mobile {
+    margin-left: 0;
+    width: $toolbox-max-button-size + $tool-button-margin;
+    max-width: 100%;
+  }
+
+  .tool-button-select-container {
+    margin-left: auto;
+    max-width: 100%;
+  }
+}
+
+// Leave room for both rectangle settings on narrow phones.
+@media (max-width: 359px) {
+  .tool-box-small {
+    .settings-numeric-slider {
+      margin-right: 1px;
+    }
+
+    .settings-numeric-slider-icon {
+      width: 19px;
+      height: 19px;
+      padding: 1px;
+    }
+
+    .settings-numeric-input.mobile {
+      width: 30px !important;
+      padding: 0;
+    }
+
+    .toolbox-break.mobile {
+      margin: 0 1px;
+    }
+
+    .mobile-tool-colors {
+      padding: 0;
+      gap: 4px;
+    }
+  }
+}
+
+.mobile-landscape .tool-box-small {
+  flex-direction: column;
+  padding: 2px;
+  border-top: $editor-outline-padding solid $editor-primary-outline;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+
+  > * { flex-shrink: 0; }
+
+  .toolbox-break.mobile {
+    width: 32px;
+    height: 2px;
+    margin: 4px 0;
+  }
+
+  .tool-collection-container,
+  .toolbox-actions-right-container,
+  .toolbox-actions-right,
+  #settings-panel-container,
+  .settings-input-container,
+  .setting-input-container,
+  .settings-numeric-slider,
+  .mobile-tool-colors {
+    flex-direction: column;
+    height: auto;
+    margin: 0;
+  }
+
+  .settings-numeric-slider { align-items: center; }
+  .settings-numeric-slider-icon { height: 20px; }
+  .mobile-tool-colors { margin-top: 4px; }
+
+  .tool-collection-container {
+    .toolbox-item.mobile, .tool-button-select-container {
+      width: 40px;
+      height: clamp(32px, 8.25vh, 40px);
+    }
+
+    .tool-button-icon { height: 24px; }
+    .action-button-dropdown-icon-container { position: relative; }
+    .dropdown-action-button-icon { height: 21px !important; }
+    .dropdown-extra-icon {
+      position: absolute;
+      right: 0;
+      transform: rotate(-90deg);
+    }
+  }
 }
 
 .tool-selector-item {

@@ -23,6 +23,7 @@ import './_inspectorselector.scss';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
 import InspectorTitle from './InspectorTitle/InspectorTitle';
+import InspectorShapes, { shapeTools } from './InspectorShapes';
 
 import InspectorNumericSlider from './InspectorRow/InspectorRowTypes/InspectorNumericSlider';
 import InspectorTextInput from './InspectorRow/InspectorRowTypes/InspectorTextInput';
@@ -1122,7 +1123,6 @@ class Inspector extends Component {
       } catch (err) {
         toast.warning('Could not import brush file.', {
           position: 'top-right', autoClose: 3000, hideProgressBar: true,
-          closeOnClick: true, pauseOnHover: true, draggable: true,
           className: 'warning-toast-background', bodyClassName: 'warning-toast-body',
         });
       }
@@ -1161,9 +1161,6 @@ class Inspector extends Component {
         position: 'top-right',
         autoClose: 3000,
         hideProgressBar: true,
-        closeOnClick: true,
-        pauseOnHover: true,
-        draggable: true,
         className: 'warning-toast-background',
         bodyClassName: 'warning-toast-body',
         progressClassName: 'warning-toast-progress',
@@ -1442,8 +1439,12 @@ class Inspector extends Component {
   }
 
   render() {
-    let selectionType = this.props.getSelectionType();
+    const { activeTool, setActiveTool } = this.props;
+    if (shapeTools.includes(activeTool)) {
+      return <InspectorShapes activeTool={activeTool} setActiveTool={setActiveTool} />;
+    }
 
+    let selectionType = this.props.getSelectionType();
     if (this.props.activeTool === 'brush') {
       return (
         <div className="docked-pane inspector" aria-label="Inspector Panel">

@@ -43,16 +43,20 @@ class CanvasTransforms extends Component {
           isActive:(() => {return this.props.onionSkinEnabled}),
           tooltipHotkey: 'toggle-onion-skinning'
         })}
-        {this.renderTransformButton({
-          action: (() => this.props.setActiveTool('pan')),
-          name: 'pan',
-          tooltip: 'Pan',
-          className:'canvas-transform-item',
-          tooltipHotkey: 'activate-pan'
-        })}
-        {this.renderZoomIn()}
-        {this.renderZoomTool()}
-        {this.renderZoomOut()}
+        {!isMobile && (
+          <>
+            {this.renderTransformButton({
+              action: (() => this.props.setActiveTool('pan')),
+              name: 'pan',
+              tooltip: 'Pan',
+              className:'canvas-transform-item',
+              tooltipHotkey: 'activate-pan'
+            })}
+            {this.renderZoomIn()}
+            {this.renderZoomTool()}
+            {this.renderZoomOut()}
+          </>
+        )}
         {this.renderTransformButton({
           action: (this.props.recenterCanvas),
           name: 'recenter',

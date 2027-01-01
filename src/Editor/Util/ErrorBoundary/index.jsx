@@ -40,7 +40,7 @@ class ErrorBoundary extends React.Component {
 
   render() {
     if(this.state.hasError) {
-      console.log("error234", this.state.hasError);
+      // console.log("error234", this.state.hasError);
       const ErrorComponent = this.props.fallback;
 
       return <ErrorComponent />;

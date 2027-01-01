@@ -30,6 +30,7 @@ class MenuBarIconButton extends Component {
           id={this.props.id}
           tooltip={this.props.tooltip}
           action={this.props.action}
+          useClickEvent={this.props.useClickEvent}
           icon={this.props.icon}
           tooltipPlace="bottom">
         </ActionButton>

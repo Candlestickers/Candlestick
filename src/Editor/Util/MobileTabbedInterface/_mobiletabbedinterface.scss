@@ -20,6 +20,18 @@
  @import 'Editor/_wickbrand.scss';
  
 $header-height: 42px;
+$landscape-tab-length: 140px;
+
+// Leave the resizable split intact so reopening restores the same panel height -H.A.
+.reflex-container.mobile-panel-collapsed {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) $header-height;
+
+    > .mobile-reflex-splitter {
+        display: none;
+    }
+}
 
 .mobile-tabbed-interface {
     background-color: transparent !important;
@@ -53,23 +65,163 @@ $header-height: 42px;
 .mobile-tabbed-interface-main-tab.selected {
     min-height: $header-height;
     transition: .4s;
-    border-top: 4px solid $wick-green; 
+    border: solid $wick-green;
+    border-width: 4px 0 0;
 }
 
 .mobile-tabbed-interface-main-tab.selected.mobile-timeline-tab {
-    border-top: 4px solid $timeline-red; 
+    border-color: $timeline-red;
 }
 
 .mobile-tabbed-interface-main-tab.selected.mobile-inspector-tab {
-    border-top: 4px solid $inspector-teal; 
+    border-color: $inspector-teal;
 }
 
 .mobile-tabbed-interface-main-tab.selected.mobile-code-tab {
-    border-top: 4px solid $code-pink; 
+    border-color: $code-pink;
+}
+
+.mobile-tabbed-interface-main-tab.selected.mobile-brush-tab,
+.mobile-tabbed-interface-main-tab.selected.mobile-shapes-tab {
+    border-color: $tool-purple;
 }
 
 .mobile-tabbed-interface-main-tab.selected.mobile-asset-tab {
-    border-top: 4px solid $asset-green; 
+    border-color: $asset-green;
+}
+
+.mobile-landscape {
+    .docked-panel:has(> .mobile-timeline-tab) {
+        container-type: size;
+    }
+
+    .timeline-frame-controls {
+        right: $header-height;
+    }
+
+    .reflex-container.mobile-panel-collapsed {
+        grid-template-rows: minmax(0, 1fr) 0;
+
+        #animation-timeline-container { display: none; }
+    }
+
+    .canvas-transforms-widget.mobile {
+        right: 10px;
+        bottom: 5px;
+        border-radius: 4px 20px 20px 4px;
+    }
+
+    .mobile-timeline-tab {
+        position: absolute;
+        bottom: 0;
+        left: 4px;
+        width: clamp(44px, 100% - 164px, $landscape-tab-length);
+        height: 44px;
+        background: $mobile-panel-background;
+        border: none;
+        border-top: 4px solid $timeline-red;
+        border-radius: 5px 5px 0 0;
+        touch-action: manipulation;
+    }
+
+    .canvas-timeline-button {
+        left: 4px;
+        bottom: 52px;
+    }
+
+    .canvas-timeline-button + .timeline-frame-controls .frame-control-row {
+        bottom: 100px;
+        --lift: clamp(-20px, (210px - 100cqh) / 1.5, 0px);
+    }
+
+    // Use the space between the timeline tab and Play on short canvases
+    @container (height < 210px) {
+        .canvas-timeline-button { max-width: min($landscape-tab-length, 100% - 164px); }
+
+        .mobile-timeline-tab:has(~ .canvas-timeline-button + .timeline-frame-controls) {
+            max-width: max(44px, 100% - 206px);
+        }
+
+        .canvas-timeline-button + .timeline-frame-controls .frame-control-row {
+            inset: auto 114px 6px min($landscape-tab-length + 8px, 100% - 160px);
+            --lift: 0px;
+            overflow-x: auto;
+            scrollbar-width: none;
+            column-gap: 4px;
+
+            > div { gap: 4px; padding: 0; }
+            .wick-button, input { width: 40px; height: 40px; }
+        }
+    }
+
+    @container (height < 155px) {
+        .canvas-timeline-button ~ .delete-copy-paste-widget {
+            left: $landscape-tab-length + 8px;
+            margin-top: 4px;
+            max-width: calc(100% - #{$landscape-tab-length + $header-height + 12px});
+        }
+
+        .canvas-timeline-button ~ .canvas-transforms-widget.mobile {
+            bottom: 0;
+            margin-bottom: 10px;
+        }
+    }
+
+    @container (max-width: 204px) {
+        .canvas-transforms-widget {
+            transform: scale(.85);
+            transform-origin: right;
+        }
+    }
+}
+
+.mobile-side-tabs[inert], .mobile-side-tab-strip[inert] {
+    opacity: .5;
+    pointer-events: none;
+}
+
+.mobile-side-tabs {
+    flex: none;
+    background: $mobile-panel-background;
+
+    .mobile-tabbed-interface-body {
+        width: clamp(240px, 32vw, 340px);
+        height: 100%;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+    }
+}
+
+.mobile-side-tab-strip {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 74px; // Leave room for the play button
+    width: $header-height;
+    pointer-events: none;
+
+    .mobile-tabbed-interface-main-tab-container {
+        max-height: 100%;
+        flex-direction: column;
+        background: transparent !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+        pointer-events: auto;
+    }
+
+    .mobile-tabbed-interface-main-tab {
+        flex: 0 1 $landscape-tab-length;
+        min-height: 40px;
+        width: 36px;
+        padding: 0;
+        border-radius: 5px 0 0 5px;
+
+        &.selected {
+            width: 100%;
+            border-width: 0 0 0 4px;
+        }
+    }
 }
 
 .mobile-tabbed-interface-icon {

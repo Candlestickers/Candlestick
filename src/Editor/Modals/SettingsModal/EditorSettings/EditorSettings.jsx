@@ -31,8 +31,8 @@ import iconGapFillMenuBlankFrames from 'resources/timeline-icons/gapFillMenuBlan
 import iconGapFillMenuExtendFrames from 'resources/timeline-icons/gapFillMenuExtendFrames.png';
 
 class EditorSettings extends Component {
-  constructor () {
-    super();
+  constructor (props) {
+    super(props);
 
     this.state = {
       clipboardMode: localStorage.getItem('CandleClipboardMode') || 'wick',
@@ -43,7 +43,7 @@ class EditorSettings extends Component {
         const legacy = localStorage.getItem('wickEditorFrameSizeMode');
         return legacy === 'small' ? 50 : legacy === 'large' ? 150 : 100;
       })(),
-      fillGapsMethod: localStorage.getItem('wickEditorFillGapsMethod') || 'auto_extend',
+      fillGapsMethod: props.project.activeTimeline.fillGapsMethod,
     }
   }
 
@@ -128,7 +128,7 @@ class EditorSettings extends Component {
 
         </div>
 
-        <div className="editor-settings-group">
+        <div className="editor-settings-group timeline-settings">
           <label className="editor-settings-group-title">Timeline</label>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <img alt="" src={
@@ -207,6 +207,17 @@ class EditorSettings extends Component {
                 this.props.project.activeTimeline.fillGapsMethod = method;
               }
             }}
+          />
+          Audio Scrubbing:
+          <WickInput
+            type="select"
+            id="onion-skin-style"
+            value={this.props.getToolSetting('audioScrubbingEnabled')}
+            options={[
+              { label: 'Enabled', value: true },
+              { label: 'Disabled', value: false }
+            ]}
+            onChange={(val) => {this.props.setToolSetting('audioScrubbingEnabled', val.value)}}
           />
         </div>
       </div>

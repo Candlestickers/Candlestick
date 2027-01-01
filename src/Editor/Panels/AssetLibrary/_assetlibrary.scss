@@ -72,6 +72,11 @@ $filter-height: 40px;
   flex-direction: column;
 }
 
+// Keep the focused filter visible when the landscape keyboard shrinks the panel -H.A.
+html.android-app .asset-library-body:focus-within {
+  min-height: 24px;
+}
+
 .asset-library-filter {
   top: 0;
   width: 100%;

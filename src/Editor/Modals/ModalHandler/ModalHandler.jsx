@@ -34,6 +34,7 @@ import MobileMenu from '../MobileMenu/MobileMenu';
 import SavedProjects from '../SavedProjects/SavedProjects';
 import SimpleProjectSettings from '../SimpleProjectSettings/SimpleProjectSettings';
 import SupportUs from '../SupportUs/SupportUs';
+import VideoFPS from '../VideoFPS/VideoFPS';
 
 class ModalHandler extends Component {
   render() {
@@ -85,6 +86,8 @@ class ModalHandler extends Component {
           projectName={this.props.project.name}
           project={this.props.project}
           />
+        {this.props.activeModalName === 'VideoFPS' && this.props.videoPrompt &&
+          <VideoFPS {...this.props.videoPrompt} projectFPS={this.props.project.framerate} />}
         <GeneralWarning
           openModal={this.props.openModal}
           toggle={this.props.closeActiveModal}

@@ -32,18 +32,22 @@ import localForage from 'localforage';
 import 'react-toastify/dist/ReactToastify.css';
 import { toast } from 'react-toastify';
 import { useResizeDetector } from 'react-resize-detector';
+import { isMobile } from 'react-device-detect';
 
 import HotKeyInterface from './hotKeyMap';
 import ActionMapInterface from './actionMap';
 import ScriptInfoInterface from './scriptInfo';
 import FontInfoInterface from './fontInfo';
 import EditorCore from './EditorCore';
+import backIcon from 'resources/code-icons/back.svg';
+import timelineIconActive from 'resources/mobile-container-icons/timeline-icon-active.svg';
 
 import DockedPanel from './Panels/DockedPanel/DockedPanel';
 import Canvas from './Panels/Canvas/Canvas';
 import Inspector from './Panels/Inspector/Inspector';
 import MenuBar from './Panels/MenuBar/MenuBar';
 import Timeline from './Panels/Timeline/Timeline';
+import FrameControls from './Panels/Timeline/FrameControls';
 import MobileContainer from './Panels/MobileContainer/MobileContainer'
 import DeleteCopyPaste from './Panels/DeleteCopyPaste/DeleteCopyPaste';
 import CanvasTransforms from './Panels/CanvasTransforms/CanvasTransforms';
@@ -58,6 +62,7 @@ import EditorWrapper from './EditorWrapper';
 
 import { readFile } from '@tauri-apps/plugin-fs'
 import { invoke } from '@tauri-apps/api/core';
+import { isAndroid, openPendingAndroidProject } from '../tauri-android';
 
 function throttle(fn, wait) {
   let lastCall = 0;
@@ -160,6 +165,19 @@ class Editor extends EditorCore {
         // Set path for engine dependencies
         window.Wick.resourcepath = 'corelibs/wick-engine/';
 
+        // The engine calculates both values before Android can rotate to portrait
+        if (isAndroid()) {
+            const gui = window.Wick.GUIElement;
+            gui.IS_MOBILE = true;
+            gui.LAYERS_CONTAINER_WIDTH = gui.LAYERS_CONTAINER_SMALL;
+        }
+
+        if (isMobile) {
+            // Mobile uses a canvas button to navigate clip timelines
+            window.Wick.GUIElement.BREADCRUMBS_HEIGHT = 0;
+            window.Wick.Timeline.DEFAULT_FILL_GAPS_METHOD = 'blank_frames';
+        }
+
         // "Live" editor states
         this.project = null;
         this.paper = null;
@@ -184,6 +202,7 @@ class Editor extends EditorCore {
             outlinerPoppedOut: false,
             inspectorSize: 250,
             timelineSize: 175,
+            mobilePanelCollapsed: true,
             assetLibrarySize: 150,
             consoleLogs: [],
             warningModalInfo: {
@@ -226,8 +245,10 @@ class Editor extends EditorCore {
         // Set up error.
         this.error = null;
 
-        // Last Autosave
+        // Autosave scheduling
         this._lastAutosave = 0;
+        this._autosavePending = false;
+        this._autosaveTimer = null;
 
         // Create interfaces.
         this.fontInfoInterface = new FontInfoInterface(this);
@@ -259,14 +280,20 @@ class Editor extends EditorCore {
         }
 
         // Wick Project File Input
+        const openTypes = ['.zip', '.wick', 'video/*', '.pdf'];
+        if (isMobile) openTypes.push(...window.Wick.ImageAsset.getValidMIMETypes());
         this.openProjectFileFromClient = window.createFileInput({
-            accept: '.zip, .wick, video/*, .pdf',
+            accept: openTypes.join(', '),
             onChange: this.handleWickFileLoad,
         });
 
-        // Wick file input
+        const assetTypes = window.Wick.FileAsset.getValidExtensions().concat('video/*');
+        // WebKitGTK filters by MIME type and can hide sounds listed only by extension.
+        if (window.__TAURI__ && /Linux/i.test(navigator.userAgent) && !isAndroid()) {
+            assetTypes.push(...window.Wick.SoundAsset.getValidMIMETypes());
+        }
         this.openAssetFileFromClient = window.createFileInput({
-            accept: window.Wick.FileAsset.getValidExtensions().join(', ') + ', video/*',
+            accept: assetTypes.join(', '),
             onChange: this.handleAssetFileImport,
             multiple: true,
         });
@@ -292,6 +319,7 @@ class Editor extends EditorCore {
 
         this.canvasComponent = null;
         this.timelineComponent = null;
+        this.mobileContainer = React.createRef();
 
         this.lastUsedTool = 'cursor';
 
@@ -359,14 +387,23 @@ class Editor extends EditorCore {
     }
 
 
+    openAndroidProject = () => openPendingAndroidProject(this);
+
     componentDidMount = () => {
         console.log("Project Mounted");
+        document.addEventListener('visibilitychange', this.onVisibilityChange);
+        window.addEventListener('pagehide', this.flushAutosave);
         this.hidePreloader();
         this.onWindowResize();
         // onWindowResize() call above. second resize after a short delay to lets WebKit complete its paint before we recalculate panel sizes
         // THIS IS IMPORTANT for safari & mac builts -H.A.
         setTimeout(() => window.dispatchEvent(new Event('resize')), 150);
-        if (!this.tryToParseProjectURL()) {
+        if (isAndroid()) {
+            window.addEventListener('wick-project-open', this.openAndroidProject);
+            this.openAndroidProject().then(opened => {
+                if (!opened && !this.tryToParseProjectURL()) this.showAutosavedProjects();
+            });
+        } else if (!this.tryToParseProjectURL()) {
             this.showAutosavedProjects();
         }
 
@@ -400,6 +437,8 @@ class Editor extends EditorCore {
 
             window.alert = (text) => window.editor.toast(text);
 
+            if (isAndroid()) return;
+
             // Let Rust know we’re alive
             invoke('frontend_ready').catch(() => { })
 
@@ -423,12 +462,20 @@ class Editor extends EditorCore {
 
     // apparently need this for cleanup -H.A.
     componentWillUnmount = () => {
+        window.removeEventListener('wick-project-open', this.openAndroidProject);
+        document.removeEventListener('visibilitychange', this.onVisibilityChange);
+        window.removeEventListener('pagehide', this.flushAutosave);
+        this.flushAutosave();
         document.removeEventListener('mousemove', this._mouseMoveHandler);
         document.removeEventListener('paste', this._pasteHandler);
         window.removeEventListener('resize', this.resizeProps.onWindowResize);
     }
 
     componentDidUpdate = (prevProps, prevState) => {
+        if (prevState.activeModalName && !this.state.activeModalName && this._autosavePending) {
+            this.requestAutosave();
+        }
+
         if (this.state.previewPlaying && !prevState.previewPlaying) {
             this.project.view.canvas.focus();
             this.project.play({
@@ -570,9 +617,9 @@ class Editor extends EditorCore {
             codeEditorWindowProperties: this.getDefaultCodeEditorProperties(),
         });
 
-        // re-render project to avoid incorrect pan
+        // Keep the current zoom and pan when a phone or tablet changes orientation
         this.project.view.render();
-        this.recenterCanvas();
+        if (!isMobile) this.recenterCanvas();
     }
 
     getDefaultCodeEditorProperties = () => {
@@ -624,6 +671,14 @@ class Editor extends EditorCore {
     toggleOutliner = () => {
         this.setState({ outlinerPoppedOut: !this.state.outlinerPoppedOut });
     }
+
+    toggleMobilePanel = () => {
+        this.setState(state => ({ mobilePanelCollapsed: !state.mobilePanelCollapsed }), this.onResize);
+    }
+
+    setMobileTabBar = element => this.setState({ mobileTabBar: element });
+
+    setMobileTabStrip = element => this.setState({ mobileTabStrip: element });
 
     onResize = (e) => {
         this.project.view.resize();
@@ -723,6 +778,7 @@ class Editor extends EditorCore {
      * @param  {string} name name of the modal to open.
      */
     openModal = (name) => {
+        if (name) this.flushAutosave();
         this.setState({
             activeModalName: name,
         });
@@ -885,6 +941,7 @@ class Editor extends EditorCore {
      * Signals to React that the "live" project changed, so that all components
      * displaying info about the project will render.
      * @param {boolean} skipHistory - If set to true, the current state will not be pushed to the history.
+     * @param {boolean} skipAutosave - Skip changes that don't alter the saved project.
      * @param {string} actionName - Name of the action committed, to save to the history stack.
      * @param {boolean} skipReactRender - If set to true, will not force react to rerender. Use sparingly.
      */
@@ -894,7 +951,7 @@ class Editor extends EditorCore {
         if (!options.actionName) { options.name = "Unknown Action" };
 
         // Request an autosave, so a save will happen sometime later.
-        this.requestAutosave();
+        if (!options.skipAutosave) this.requestAutosave();
 
         // Save state to history if needed
         if (!options.skipHistory) {
@@ -942,9 +999,6 @@ class Editor extends EditorCore {
             position: "top-right",
             autoClose: 3000,
             hideProgressBar: true,
-            closeOnClick: true,
-            pauseOnHover: true,
-            draggable: true,
             className: (type + '-toast-background'),
             bodyClassName: (type + '-toast-body'),
             progressClassName: (type + '-toast-progress'),
@@ -985,6 +1039,7 @@ class Editor extends EditorCore {
      * acceptText {string}, cancelText {string}, title {string}.
      */
     openWarningModal = (args) => {
+        this.flushAutosave();
         let modalInfo = {
             description: args.description || "No Description",
             title: args.title || "Title",
@@ -1005,19 +1060,17 @@ class Editor extends EditorCore {
 
 
 
-    /**
-     * Returns a string representing the render size elements should use in the editor.
-     * @returns {String} "large", "medium" or "small" depending on the width of the window.
-     */
-    getRenderSize = () => {
-        if (window.innerWidth > 1200) {
-            return "large";
-        } else if (window.innerWidth > 800) {
-            return "medium";
-        } else {
-            return "small";
-        }
+    get isMobileLandscape() {
+        if (window.screen.orientation?.type?.startsWith('portrait')) return false;
+        return isMobile && window.innerWidth > window.innerHeight && window.innerHeight < 600;
     }
+
+    // Short landscape screens need the mobile controls even on wide phones
+    getRenderSize = () => {
+        if (this.isMobileLandscape || window.innerWidth <= 800) return "small";
+        return window.innerWidth > 1200 ? "large" : "medium";
+    }
+
     /**
      *  Combines two custom hotkey objects into a single custom hotkey object.
      *  Any hotkeys in hotkeys2 will overwrite hotkeys1.
@@ -1109,7 +1162,10 @@ class Editor extends EditorCore {
     }
 
     handleAssetFileImport = (e) => {
-        this.createAssets(e.target.files, []);
+        const files = Array.from(e.target.files);
+        // a cancelled video should be "re-selectable" again in the same picker
+        e.target.value = '';
+        this.createAssets(files, []);
     }
 
     openProjectFileDialog = () => {
@@ -1151,6 +1207,28 @@ class Editor extends EditorCore {
         })
     }
 
+    renderTimelineButton = () => {
+        if (!isMobile || this.state.previewPlaying) return null;
+
+        const selected = this.project.selection.getSelectedObject();
+        const canEnter = selected instanceof window.Wick.Clip && !!selected.timeline;
+        const clip = canEnter ? selected : this.project.focus;
+        if (!clip || clip.isRoot) return null;
+
+        const name = clip.identifier || clip.classname;
+        return (
+            <button
+                type="button"
+                className="wick-button canvas-timeline-button"
+                aria-label={`${canEnter ? 'Enter' : 'Exit'} ${name} timeline`}
+                onClick={canEnter ? this.focusTimelineOfSelectedObject : this.focusTimelineOfParentClip}>
+                {!canEnter && <img className="timeline-back-icon" src={backIcon} alt="" />}
+                <img src={timelineIconActive} height="20" alt="" />
+                <span>{name}</span>
+            </button>
+        );
+    }
+
     render = () => {
         // Create some references to the project and editor to make debugging in the console easier:
         window.project = this.project;
@@ -1168,6 +1246,7 @@ class Editor extends EditorCore {
                         <DockedPanel showOverlay={this.state.previewPlaying}>
                             <MenuBar
                                 renderSize={renderSize}
+                                isMobileLandscape={this.isMobileLandscape}
                                 openModal={this.openModal}
                                 projectName={this.project.name}
                                 openProjectFileDialog={this.openProjectFileDialog}
@@ -1189,12 +1268,13 @@ class Editor extends EditorCore {
                             {/*App*/}
                             <ReflexContainer windowResizeAware={true} orientation="vertical">
                                 {/* Middle Panel */}
-                                <ReflexElement {...this.resizeProps}>
+                                <ReflexElement {...this.resizeProps} className="editor-workspace">
                                     {/*Toolbox*/}
-                                    <div className={classNames("toolbox-container", { 'toolbox-container-medium': renderSize === 'medium' }, { 'toolbox-container-small': renderSize === 'small' })}>
+                                    <div className="toolbox-container">
                                         <DockedPanel showOverlay={this.state.previewPlaying}>
                                             <Toolbox
-                                                project={this.state.project}
+                                                project={this.project}
+                                                setSelectionAttribute={this.setSelectionAttribute}
                                                 getActiveToolName={() => this.getActiveTool().name}
                                                 activeToolName={this.getActiveTool().name}
                                                 setActiveTool={this.setActiveTool}
@@ -1219,13 +1299,15 @@ class Editor extends EditorCore {
                                                 lastColorsUsed={this.state.lastColorsUsed}
                                                 keyMap={this.getKeyMap()}
                                                 renderSize={renderSize}
+                                                isMobileLandscape={this.isMobileLandscape}
                                             />
                                         </DockedPanel>
                                     </div>
-                                    <div className={classNames("editor-canvas-timeline-panel", { 'editor-canvas-timeline-panel-medium': renderSize === 'medium' }, { 'editor-canvas-timeline-panel-small': renderSize === 'small' })}>
-                                        <ReflexContainer windowResizeAware={true} orientation="horizontal">
+                                    <div className="editor-canvas-timeline-panel">
+                                        <ReflexContainer windowResizeAware={true} orientation="horizontal"
+                                            className={classNames({ 'mobile-panel-collapsed': renderSize === 'small' && this.state.mobilePanelCollapsed })}>
                                             {/* Canvas and Popout Outliner */}
-                                            <ReflexElement>
+                                            <ReflexElement minSize={this.isMobileLandscape ? 100 : undefined}>
                                                 <ReflexContainer windowResizeAware={true} orientation="vertical">
                                                     {/*Canvas*/}
                                                     <ReflexElement {...this.resizeProps}>
@@ -1248,6 +1330,19 @@ class Editor extends EditorCore {
                                                                 />
                                                             </ResizeTrigger>
 
+                                                            {this.isMobileLandscape && !this.state.previewPlaying &&
+                                                                <button type="button" className="mobile-timeline-tab"
+                                                                    aria-label="Timeline" aria-controls="animation-timeline-container"
+                                                                    aria-expanded={!this.state.mobilePanelCollapsed}
+                                                                    onClick={this.toggleMobilePanel}>
+                                                                    <img src={timelineIconActive} alt="" />
+                                                                </button>}
+                                                            {this.isMobileLandscape &&
+                                                                <div className="mobile-side-tab-strip" ref={this.setMobileTabStrip}
+                                                                    inert={this.state.previewPlaying ? '' : undefined} />}
+                                                            {this.renderTimelineButton()}
+                                                            {!this.state.previewPlaying &&
+                                                                <FrameControls project={this.project} projectDidChange={this.projectDidChange} />}
                                                             <CanvasTransforms
                                                                 onionSkinEnabled={this.project.onionSkinEnabled}
                                                                 toggleOnionSkin={this.toggleOnionSkin}
@@ -1264,7 +1359,7 @@ class Editor extends EditorCore {
                                                             {renderSize === "small" &&
                                                                 <DeleteCopyPaste
                                                                     previewPlaying={this.state.previewPlaying}
-                                                                    selectionEmpty={this.project.selection.getSelectedObjects().length === 0}
+                                                                    project={this.project}
                                                                     editorActions={this.actionMapInterface.editorActions}
                                                                 />}
                                                             {renderSize === "large" &&
@@ -1312,6 +1407,11 @@ class Editor extends EditorCore {
                                                 <DockedPanel showOverlay={this.state.previewPlaying}>
                                                     {renderSize === "small"
                                                         && <MobileContainer
+                                                            ref={this.mobileContainer}
+                                                            sideTabBar={this.isMobileLandscape && this.state.mobileTabBar}
+                                                            tabStrip={this.state.mobileTabStrip}
+                                                            collapsed={this.state.mobilePanelCollapsed}
+                                                            onTogglePanel={this.toggleMobilePanel}
                                                             activeTool={this.getActiveTool().name}
                                                             setActiveTool={this.setActiveTool}
                                                             getToolSettingRestrictions={this.getToolSettingRestrictions}
@@ -1376,6 +1476,9 @@ class Editor extends EditorCore {
                                             </ReflexElement>
                                         </ReflexContainer>
                                     </div>
+                                    {this.isMobileLandscape &&
+                                        <div className="mobile-side-tabs" ref={this.setMobileTabBar}
+                                            inert={this.state.previewPlaying ? '' : undefined} />}
                                 </ReflexElement>
 
                                 {/* Right Sidebar */}

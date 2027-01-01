@@ -35,10 +35,10 @@ class WelcomeModal extends Component {
         super();
         this.forumPost = "https://url.candlestickers.app/updates";
         this.updates = [
-            "Video Encoding Fix",
-            "Tween Fixes",
-            "Cursor and Path Cursor Fixes",
-            "Outliner Dragging Fix",
+            "New Brush Tool",
+            "New Mobile Layout",
+            "Audio Scrubbing",
+            "Improved Touch Controls",
             "Other Minor Fixes"
         ]
 

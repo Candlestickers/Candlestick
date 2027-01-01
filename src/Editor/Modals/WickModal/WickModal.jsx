@@ -47,6 +47,7 @@ class WickModal extends Component {
         this.props.toggle();
       }}
       onRequestClose={this.props.toggle}
+      shouldCloseOnOverlayClick={this.props.shouldCloseOnOverlayClick}
       className={classNames("modal-body", this.props.className)}
       overlayClassName={classNames("modal-overlay", this.props.overlayClassName)}>
       <div id="modal-close-icon-container">

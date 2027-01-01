@@ -18,6 +18,7 @@
  */
 
 import { Component } from 'react';
+import { isMobile } from 'react-device-detect';
 // import { readFile } from '@tauri-apps/plugin-fs'; // 
 import VideoExport from './export/VideoExport';
 import GIFExport from './export/GIFExport';
@@ -26,6 +27,8 @@ import GIFImport from './import/GIFImport';
 import MP4ImportPure from './import/MP4Import_Pure';
 import AudioExport from './export/AudioExport';
 import { importPDFAsSequence } from "./import/PDFImport"
+
+const AUTOSAVE_INTERVAL_MS = 15000;
 
 class EditorCore extends Component {
 
@@ -42,6 +45,7 @@ class EditorCore extends Component {
      * @param {string} newTool - The string representation of the tool to switch to.
      */
     setActiveTool = (newTool) => {
+        this.mobileContainer.current?.onToolSelected(newTool);
         if (newTool !== this.getActiveTool().name) {
             this.lastUsedTool = this.getActiveTool();
             this.project.activeTool = newTool;
@@ -56,7 +60,7 @@ class EditorCore extends Component {
             // See: https://github.com/reactstrap/reactstrap/issues/894
             this.toggleBrushModes(false);
 
-            this.projectDidChange({ actionName: "Set Active Tool: " + newTool });
+            this.projectDidChange({ skipAutosave: true, actionName: "Set Active Tool: " + newTool });
         }
     }
 
@@ -73,7 +77,7 @@ class EditorCore extends Component {
      */
     activateLastTool = () => {
         this.project.activeTool = this.lastUsedTool;
-        this.projectDidChange({ actionName: "Activate Last Tool" });
+        this.projectDidChange({ skipAutosave: true, actionName: "Activate Last Tool" });
     }
 
     /**
@@ -107,7 +111,7 @@ class EditorCore extends Component {
      */
     recenterCanvas = () => {
         this.project.recenter();
-        this.projectDidChange({ skipHistory: true, actionName: "recenterCanvas" });
+        this.projectDidChange({ skipHistory: true, skipAutosave: true, actionName: "recenterCanvas" });
     }
 
     /**
@@ -140,7 +144,7 @@ class EditorCore extends Component {
      */
     setToolSetting = (name, value) => {
         this.project.toolSettings.setSetting(name, value);
-        this.projectDidChange({ actionName: "Change Tool Setting " + name + ":" + value });
+        this.projectDidChange({ skipAutosave: true, actionName: "Change Tool Setting " + name + ":" + value });
     }
 
     /**
@@ -186,8 +190,10 @@ class EditorCore extends Component {
      * Moves the active timeline's playhead forward one frame.
      */
     movePlayheadForwards = () => {
-        this.project.focus.timeline.playheadPosition++;
+        const prevPlayheadPosition = this.project.focus.timeline.playheadPosition++;
         this.project.guiElement.checkForPlayheadAutoscroll();
+        if (prevPlayheadPosition !== this.project.focus.timeline.playheadPosition)
+            this.project.playAudioScrubSounds();
         this.project.view.render();
         this.project.guiElement.draw();
     }
@@ -196,8 +202,10 @@ class EditorCore extends Component {
      * Moves the active timeline's playhead backwards one frame.
      */
     movePlayheadBackwards = () => {
-        this.project.focus.timeline.playheadPosition--;
+        const prevPlayheadPosition = this.project.focus.timeline.playheadPosition--;
         this.project.guiElement.checkForPlayheadAutoscroll();
+        if (prevPlayheadPosition !== this.project.focus.timeline.playheadPosition)
+            this.project.playAudioScrubSounds();
         this.project.view.render();
         this.project.guiElement.draw();
     }
@@ -1093,24 +1101,34 @@ class EditorCore extends Component {
         return false;
     }
 
+    promptForVideoFPS = async (file, asAsset = false) => {
+        if (this.state.videoPrompt || this._openingVideo) return null;
+        const project = this.project;
+        this.flushAutosave();
+        const fps = await new Promise(resolve => this.setState({
+            activeModalName: 'VideoFPS',
+            videoPrompt: { file, asAsset, resolve },
+        }));
+        this.setState({ videoPrompt: null });
+        if (this.state.activeModalName === 'VideoFPS') this.closeActiveModal();
+        return this.project === project ? fps : null;
+    }
+
     /**
      * Creates and imports Wick Assets from the acceptedFiles list, and displays an alert message for rejected files.
      * @param {File[]} acceptedFiles - Files uploaded by user with supported MIME types to import into the project
      * @param {File[]} rejectedFiles - Files uploaded by user with unsupported MIME types.
      * @param {object} options - optional flags. Can include "create", which if true will create an instance of the object on the canvas.
      */
-    createAssets = (acceptedFiles, rejectedFiles, options) => {
+    createAssets = async (acceptedFiles, rejectedFiles, options) => {
         if (!options) options = {};
 
-        let toastID = this.toast('Importing files...', 'info');
-
-        // Error message for failed uploads
+        // Videos show their own progress only after the FPS prompt is confirmed.
         if (rejectedFiles.length > 0) {
             let fileNamesRejected = rejectedFiles.map(file => file.name).join(', ');
-            this.updateToast(toastID, {
-                type: 'error',
-                text: 'Could not import files: ' + fileNamesRejected
-            });
+            this.toast('Could not import files: ' + fileNamesRejected, 'error');
+        } else if (Array.from(acceptedFiles).some(file => !file.type.startsWith('video/'))) {
+            this.toast('Importing files...', 'info');
         }
 
         let createCallback = (asset) => {
@@ -1135,10 +1153,11 @@ class EditorCore extends Component {
                 });
             } else if (acceptedFiles[i].type.startsWith('video/')) {
                 const mp4File = acceptedFiles[i];
-                const fps = Math.max(1, Math.min(60, Number(prompt('Enter FPS for ' + mp4File.name, String(this.project.framerate)) || this.project.framerate)));
+                const fps = await this.promptForVideoFPS(mp4File, true);
+                if (fps === null) continue;
                 const mp4ToastID = this.toast(`Importing ${mp4File.name}…`, 'info', { autoClose: false });
                 this.showWaitOverlay();
-                this.importMP4AsAsset({
+                await this.importMP4AsAsset({
                     file: mp4File,
                     fps,
                     onProgress: (msg, p) => this.updateToast(mp4ToastID, { text: `${msg} (${Math.round(p || 0)}%)` }),
@@ -1172,6 +1191,7 @@ class EditorCore extends Component {
     importMP4AsAsset = ({ file, fps = 12, onProgress = () => {}, bakeAudio = true }) => {
         return new Promise(async (resolve, reject) => {
             try {
+                const project = this.project;
                 const projectName = file.name.replace(/\.[^.]+$/, '');
 
                 const { imageAssets, audioBlob, fps: extractedFps, width, height } =
@@ -1183,56 +1203,57 @@ class EditorCore extends Component {
                     });
 
                 // Add individual frame images to the project first
-                imageAssets.forEach(asset => this.project.addAsset(asset));
-                await new Promise(res => this.project.loadAssets(res));
+                if (this.project !== project) throw new Error('Project changed during video import.');
+                imageAssets.forEach(asset => project.addAsset(asset));
+                await new Promise(res => project.loadAssets(res));
 
                 // Stitch the frame images into a single animated GIF asset
-                window.Wick.GIFAsset.fromImages(imageAssets, this.project, (gifAsset) => {
-                    gifAsset.name = projectName;
-                    gifAsset.filename = projectName;
-                    this.project.addAsset(gifAsset);
+                const gifAsset = await new Promise(res => window.Wick.GIFAsset.fromImages(imageAssets, project, res));
+                if (this.project !== project || !gifAsset) throw new Error('Could not create the video clip.');
+                gifAsset.name = projectName;
+                gifAsset.filename = projectName;
+                this.project.addAsset(gifAsset);
 
-                    if (!audioBlob || !bakeAudio) {
-                        // Project flow: return audioBlob to caller so it can set up root-timeline audio
+                if (!audioBlob || !bakeAudio) {
+                    // Project flow: return audioBlob to caller so it can set up root-timeline audio
+                    this.projectDidChange({ actionName: 'Imported MP4 as Asset' });
+                    resolve({ gifAsset, audioBlob: audioBlob || null, fps: extractedFps, projectName, width, height });
+                    return;
+                }
+
+                // Asset flow: import SoundAsset and bake it into the clip's second layer
+                const audioFile = new File([audioBlob], projectName + '.wav', { type: 'audio/wav' });
+                this.importFileAsAsset(audioFile, (soundAsset) => {
+                    if (!soundAsset) {
                         this.projectDidChange({ actionName: 'Imported MP4 as Asset' });
-                        resolve({ gifAsset, audioBlob: audioBlob || null, fps: extractedFps, projectName, width, height });
+                        resolve({ gifAsset, audioBlob: null, fps: extractedFps, projectName, width, height });
                         return;
                     }
 
-                    // Asset flow: import SoundAsset and bake it into the clip's second layer
-                    const audioFile = new File([audioBlob], projectName + '.wav', { type: 'audio/wav' });
-                    this.importFileAsAsset(audioFile, (soundAsset) => {
-                        if (!soundAsset) {
-                            this.projectDidChange({ actionName: 'Imported MP4 as Asset' });
-                            resolve({ gifAsset, audioBlob: null, fps: extractedFps, projectName, width, height });
-                            return;
-                        }
+                    // Instantiate the clip, add audio layer, re-serialize back into gifAsset.src
+                    gifAsset.createInstance((clip) => {
+                        const audioLayer = new window.Wick.Layer();
+                        audioLayer.name = 'audio';
+                        clip.timeline.addLayer(audioLayer);
 
-                        // Instantiate the clip, add audio layer, re-serialize back into gifAsset.src
-                        gifAsset.createInstance((clip) => {
-                            const audioLayer = new window.Wick.Layer();
-                            audioLayer.name = 'audio';
-                            clip.timeline.addLayer(audioLayer);
+                        const frameEnd = clip.timeline.layers[0].length;
+                        const audioFrame = new window.Wick.Frame({ start: 1, end: frameEnd });
+                        audioLayer.addFrame(audioFrame);
+                        audioFrame.sound = soundAsset;
 
-                            const frameEnd = clip.timeline.layers[0].length;
-                            const audioFrame = new window.Wick.Frame({ start: 1, end: frameEnd });
-                            audioLayer.addFrame(audioFrame);
-                            audioFrame.sound = soundAsset;
-
-                            // Temporarily attach clip to project so it can be serialized
-                            this.project.addObject(clip);
-                            window.Wick.WickObjectFile.toWickObjectFile(clip, 'blob', (blobFile) => {
-                                const reader = new FileReader();
-                                reader.onload = (e) => {
-                                    gifAsset.src = e.target.result;
-                                    clip.remove();
-                                    this.projectDidChange({ actionName: 'Imported MP4 as Asset' });
-                                    resolve({ gifAsset, audioBlob: null, fps: extractedFps, projectName, width, height });
-                                };
-                                reader.readAsDataURL(blobFile);
-                            });
-                        }, this.project);
-                    });
+                        // Temporarily attach clip to project so it can be serialized
+                        this.project.addObject(clip);
+                        window.Wick.WickObjectFile.toWickObjectFile(clip, 'blob', (blobFile) => {
+                            const reader = new FileReader();
+                            reader.onload = (e) => {
+                                gifAsset.src = e.target.result;
+                                clip.remove();
+                                this.projectDidChange({ actionName: 'Imported MP4 as Asset' });
+                                resolve({ gifAsset, audioBlob: null, fps: extractedFps, projectName, width, height });
+                            };
+                            reader.readAsDataURL(blobFile);
+                        });
+                    }, this.project);
                 });
             } catch (err) {
                 reject(err);
@@ -1289,6 +1310,7 @@ class EditorCore extends Component {
             }
 
             let success = () => {
+                this.hideWaitOverlay();
                 this.updateToast(toastID, {
                     type: 'success',
                     text: "Successfully saved .wick file."
@@ -1296,6 +1318,7 @@ class EditorCore extends Component {
             }
 
             let fail = () => {
+                this.hideWaitOverlay();
                 this.updateToast(toastID, {
                     type: 'error',
                     text: "Error saving .wick file. Please try again."
@@ -1304,8 +1327,21 @@ class EditorCore extends Component {
 
             file = new Blob([file], { type: 'application/wick' });
             window.saveFileFromWick(file, this.project.name, '.wick', success, fail);
+        });
+    }
 
-            this.hideWaitOverlay();
+    // Rendering can finish well before Android publishes the file.
+    saveRenderedFile = (file, name, extension, toastID, label) => {
+        this.setState({ renderProgress: 99, renderStatusMessage: 'Saving ' + label + '…' });
+        window.saveFileFromWick(file, name, extension, () => {
+            const message = 'Successfully saved ' + label + '.';
+            this.setState({ exporting: false, renderProgress: 100, renderStatusMessage: message });
+            this.updateToast(toastID, { type: 'success', text: message });
+        }, () => {
+            const message = 'Could not save ' + label + '. Please try again.';
+            this.setState({ exporting: false, renderProgress: 0, renderStatusMessage: message });
+            if (this.state.activeModalName === 'ExportMedia') this.closeActiveModal();
+            this.updateToast(toastID, { type: 'error', text: message });
         });
     }
 
@@ -1336,35 +1372,11 @@ class EditorCore extends Component {
             console.error("Gif Render had an error with message: ", message);
         }
 
-        let onFinish = (gifBlob) => {
-
-            let success = () => {
-                this.updateToast(toastID, {
-                    type: 'success',
-                    text: "Successfully saved .gif file."
-                });
-            }
-
-            let fail = () => {
-                this.updateToast(toastID, {
-                    type: 'error',
-                    text: "Error saving .gif file. Please try again."
-                });
-            }
-
-            window.saveFileFromWick(gifBlob, outputName, '.gif', success, fail);
-
-            this.setState({
-                renderStatusMessage: 'Finished creating GIF.',
-                renderProgress: 100
-            });
-        }
-
         GIFExport.createAnimatedGIFFromProject({
             width: args.width,
             height: args.height,
             project: this.project,
-            onFinish: onFinish,
+            onFinish: blob => this.saveRenderedFile(blob, outputName, '.gif', toastID, 'GIF'),
             onError: onError,
             onProgress: onProgress,
         });
@@ -1444,21 +1456,7 @@ class EditorCore extends Component {
 
                 const pdfBlob = _pdf_buildFromJpegDataUrls(jpegDataUrls, pageW, pageH, Math.round(pageW / 2), Math.round(pageH / 2));
 
-                const success = () => {
-                    this.updateToast(toastID, { type: 'success', text: "Successfully saved .pdf file." });
-                };
-
-                const fail = () => {
-                    this.updateToast(toastID, { type: 'error', text: "Error saving .pdf file. Please try again." });
-                };
-
-                window.saveFileFromWick(pdfBlob, this.project.name, '.pdf', success, fail);
-
-                this.setState({
-                    renderStatusMessage: 'Finished creating PDF.',
-                    renderProgress: 100,
-                    exporting: false,
-                });
+                this.saveRenderedFile(pdfBlob, this.project.name, '.pdf', toastID, 'PDF');
             } catch (e) {
                 console.error(e);
                 finishFail("Error creating PDF. Check console for details.");
@@ -1492,7 +1490,7 @@ class EditorCore extends Component {
 
         let onProgress = (completed, maxFrames) => {
             let message = "Rendered " + completed + "/" + maxFrames + " frames";
-            let percentage = 10 + (90 * (completed / maxFrames));
+            let percentage = 10 + (85 * (completed / maxFrames));
             this.setState({
                 renderStatusMessage: message,
                 renderProgress: percentage,
@@ -1501,29 +1499,6 @@ class EditorCore extends Component {
 
         let onError = (message) => {
             console.error("Image Render had an error with message: ", message);
-        }
-
-        let onFinish = (sequenceBlobZip) => {
-
-            let success = () => {
-                this.updateToast(toastID, {
-                    type: 'success',
-                    text: "Successfully saved image sequence."
-                });
-            }
-
-            let fail = () => {
-                this.updateToast(toastID, {
-                    type: 'error',
-                    text: "Error saving image sequence. Please try again."
-                });
-            }
-
-            window.saveFileFromWick(sequenceBlobZip, this.project.name + '_imageSequence', '.zip', success, fail);
-
-            this.setState({
-                exporting: false,
-            })
         }
 
         window.Wick.ImageSequence.toPNGSequence({
@@ -1537,7 +1512,7 @@ class EditorCore extends Component {
             },
             onFinish: (file) => {
                 this.hideWaitOverlay();
-                onFinish(file);
+                this.saveRenderedFile(file, this.project.name + '_imageSequence', '.zip', toastID, 'image sequence');
             },
         });
     }
@@ -1621,33 +1596,10 @@ class EditorCore extends Component {
             console.error("SVG builder had an error with message: ", message);
         }
 
-        let onFinish = (file) => {
-
-
-            let success = () => {
-                this.updateToast(toastID, {
-                    type: 'success',
-                    text: "Successfully saved .svg file."
-                });
-            }
-
-            let fail = () => {
-                this.updateToast(toastID, {
-                    type: 'error',
-                    text: "Error saving .svg file. Please try again."
-                });
-            }
-
-            window.saveFileFromWick(file, this.project.name, '.svg', success, fail);
-
-            this.hideWaitOverlay();
-        }
-
-        // this.showWaitOverlay('Rendering video...');
         window.Wick.SVGFile.toSVGFile(this.project.activeTimeline,
             onError, file => {
                 this.hideWaitOverlay();
-                onFinish(file);
+                this.saveRenderedFile(file, this.project.name, '.svg', toastID, 'SVG');
             });
     }
 
@@ -1712,8 +1664,14 @@ class EditorCore extends Component {
         AudioExport.generateAudioFile({
             project: this.project,
         }).then((result) => {
-            window.saveFileFromWick(new Blob([result]), 'audiotrack', '.wav');
-        });
+            if (!result || !result.length) {
+                this.toast('There is no audio to export.', 'warning');
+                return;
+            }
+            window.saveFileFromWick(new Blob([result], { type: 'audio/wav' }), 'audiotrack', '.wav',
+                () => this.toast('Successfully saved .wav file.', 'success'),
+                () => this.toast('Error saving .wav file.', 'error'));
+        }).catch(() => this.toast('Could not create the audio track.', 'error'));
     }
 
     /**
@@ -1722,8 +1680,10 @@ class EditorCore extends Component {
      */
     // MP4 File Import stuff starts here -H.A.
     importProjectAsWickFile = (file) => {
+        this._openingWick = true;
         this.showWaitOverlay();
         window.Wick.WickFile.fromWickFile(file, project => {
+            this._openingWick = false;
             if (project) {
                 this.setupNewProject(project);
                 this.toast(`Opened ${file.name || "project"} successfully.`, 'success');
@@ -1738,9 +1698,13 @@ class EditorCore extends Component {
      * Sets up a new project in the editor. This operation will remove the
      * history, selection, and all other ability to retrieve your project.
      * @param {Wick.Project} project - the project to load.
+     * @param {boolean} [options.recovered] - whether the project came from autosave.
      */
-    setupNewProject = (project) => {
-        // if (!project) return;
+    setupNewProject = (project, { recovered = false } = {}) => {
+        this.flushAutosave();
+        this._autosavePending = false;
+        this._lastAutosave = 0;
+        this._autosaveReady = null;
         this.resetEditorForLoad();
         this.project = project || new window.Wick.Project();
         this.project.selection.clear();
@@ -1748,7 +1712,8 @@ class EditorCore extends Component {
         // Attach error handling messages
         this.attachErrorHandlers();
 
-        this.projectDidChange({ actionName: "Setup New Project" });
+        // Loading recovery data should not rotate its backup out of storage.
+        this.projectDidChange({ actionName: "Setup New Project", skipAutosave: recovered });
         this.hideWaitOverlay();
 
         this.project.prepareProjectForEditor();
@@ -1775,8 +1740,9 @@ class EditorCore extends Component {
     }
 
     showAutosavedProjects = () => {
+        const startupProject = this.project;
         this.doesAutoSavedProjectExist(exists => {
-            if (exists) {
+            if (exists && this.project === startupProject && !this._openingWick) {
                 this.queueModal('AutosaveWarning');
             }
         });
@@ -1891,31 +1857,51 @@ class EditorCore extends Component {
     }
 
     /**
-     * Attempts to autosave if enough time has passed since the last autosave.
+     * Save the first edit immediately, then coalesce edits until the next deadline.
      */
     requestAutosave = () => {
-        let now = Date.now();
-        let last = this._lastAutosave;
-        let timeSince = now - last;
+        this._autosavePending = true;
+        if (this._autosaveTimer != null) return;
 
-        // Only autosave every 15 seconds.
-        if (timeSince > 15000) {
-            this.autoSaveProject(() => {
-                this._lastAutosave = Date.now();
-            });
+        const delay = this._lastAutosave + AUTOSAVE_INTERVAL_MS - Date.now();
+        if (delay > 0 && !document.hidden) {
+            this._autosaveTimer = setTimeout(this.flushAutosave, delay);
+        } else {
+            this.flushAutosave();
         }
     }
 
+    flushAutosave = () => {
+        clearTimeout(this._autosaveTimer);
+        this._autosaveTimer = null;
+        if (this._autosavePending) this.autoSaveProject();
+    }
+
+    onVisibilityChange = () => {
+        if (document.hidden) this.flushAutosave();
+    }
+
     /**
-     * Save the current project in localstorage
+     * Save the current project to recovery storage.
      */
     autoSaveProject = (callback) => {
-        if (!this.project) return;
-        if (this.state.previewPlaying) return;
+        const project = this.project;
+        // Only the completed video project should enter recovery.
+        if (this._openingVideo) return;
+        if (!project || this.state.previewPlaying || project.isPublished) return;
         if (this.state.activeModalName !== null) return;
 
-        window.Wick.AutoSave.save(this.project, () => {
-            callback();
+        this._autosavePending = false;
+        if (project.isBlank) return;
+
+        // The engine snapshots synchronously and queues the storage writes.
+        this._lastAutosave = Date.now();
+        this._autosaveReady = window.Wick.AutoSave.save(project, error => {
+            if (error && this.project === project) {
+                this._autosavePending = true;
+                this._lastAutosave = 0;
+            }
+            if (!error && callback) callback();
         });
     }
 
@@ -1930,7 +1916,11 @@ class EditorCore extends Component {
             } else {
                 this.showWaitOverlay();
                 window.Wick.AutoSave.load(autosaveList[0].uuid, project => {
-                    this.setupNewProject(project);
+                    if (project) {
+                        this.setupNewProject(project, { recovered: true });
+                    } else {
+                        this.toast('Could not recover the autosaved project.', 'error');
+                    }
                     this.hideWaitOverlay();
                     callback();
                 });
@@ -1999,6 +1989,7 @@ class EditorCore extends Component {
             this.toggleOnionSkin();
         }
 
+        if (!this.state.previewPlaying) this.flushAutosave();
         this.setState({
             previewPlaying: !this.state.previewPlaying,
             showCodeErrors: false,
@@ -2438,7 +2429,9 @@ class EditorCore extends Component {
         if (!(clip instanceof window.Wick.Clip)) return;
 
         window.Wick.WickObjectFile.toWickObjectFile(clip, 'blob', file => {
-            window.saveFileFromWick(file, (clip.identifier || 'object'), '.wickobj');
+            window.saveFileFromWick(file, (clip.identifier || 'object'), '.wickobj',
+                () => this.toast('Successfully saved .wickobj file.', 'success'),
+                () => this.toast('Error saving .wickobj file.', 'error'));
         });
     }
 
@@ -2447,11 +2440,101 @@ class EditorCore extends Component {
         this.activateLastTool();
     }
 
-    handleWickFileLoad = async (e) => {
-        var file = e.target.files[0];
-        if (!file) {
-            console.warn('handleWickFileLoad: no files recieved');
+    openProjectWithConfirmation = (file, openProject = this.importProjectAsWickFile) => {
+        if (this.project.isBlank) {
+            if (this.state.activeModalName === 'MobileMenuModal') this.closeActiveModal();
+            return openProject(file);
+        }
+        this.openWarningModal({
+            title: "Open Project?",
+            description: "Unsaved changes will be lost.",
+            acceptText: "Open",
+            acceptIcon: "load-white",
+            cancelIcon: "cancel-white",
+            acceptAction: () => openProject(file),
+            cancelAction: () => {},
+            finalAction: () => {},
+        });
+    }
+
+    insertImageFromOpen = async (file, type) => {
+        const project = this.project;
+        const layer = project.activeLayer;
+        if (!layer || !project.canDraw) {
+            this.toast('Choose a visible, unlocked layer to add an image.', 'warning');
             return;
+        }
+
+        const frame = project.activeFrame;
+        const position = project.activeTimeline.playheadPosition;
+        let src;
+        try {
+            // Decode before changing the project so a bad file leaves no broken asset
+            src = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reader.onabort = reject;
+                reader.readAsDataURL(type === file.type ? file : file.slice(0, file.size, type));
+            });
+            const image = new Image();
+            image.src = src;
+            await image.decode();
+        } catch {
+            this.toast(`Could not read ${file.name} as an image.`, 'error');
+            return;
+        }
+
+        if (this.project !== project || this.state.previewPlaying || project.activeLayer !== layer ||
+            !project.canDraw || project.activeFrame !== frame || project.activeTimeline.playheadPosition !== position) {
+            this.toast('The timeline changed. Open the image again to place it here.', 'warning');
+            return;
+        }
+
+        let asset = project.getAssets('Image').find(item => !item.isGifImage && item.src === src);
+        if (!asset) {
+            asset = new window.Wick.ImageAsset({ filename: file.name, src });
+            project.addAsset(asset);
+        }
+        const path = window.Wick.Path.createImagePathSync(asset);
+        const center = project.view.paper.view.center;
+        (frame || layer.insertBlankFrame(position)).addPath(path);
+        path.x = center.x;
+        path.y = center.y;
+        this.projectDidChange({ actionName: 'Insert Image' });
+    }
+
+    handleWickFileLoad = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        if (e.target.type === 'file') {
+            // Keep the File, but clear the picker so choosing it again fires change.
+            e.target.value = '';
+
+            // Wide phones and tablets can show Open directly in the toolbar.
+            const mobileMenu = this.state.activeModalName === 'MobileMenuModal';
+            const mobileToolbar = isMobile && !this.state.activeModalName;
+            if ((mobileMenu || mobileToolbar) && /\.(wick|zip)$/i.test(file.name)) {
+                return this.openProjectWithConfirmation(file);
+            }
+            if (mobileMenu) this.closeActiveModal();
+
+            if (mobileMenu || mobileToolbar) {
+                // Some file providers only supply the extension
+                let type = file.type;
+                if (!type || type === 'application/octet-stream') {
+                    const extension = file.name.match(/\.(png|jpe?g|webp|gif|svg)$/i)?.[1].toLowerCase();
+                    if (extension) type = `image/${extension}`;
+                }
+                if (type === 'image/jpg') type = 'image/jpeg';
+                if (window.Wick.ImageAsset.getValidMIMETypes().includes(type)) {
+                    return this.insertImageFromOpen(file, type);
+                }
+                if (type.startsWith('image/')) {
+                    this.toast('Open supports PNG, JPEG and WebP images. For GIF or SVG, use the Asset Library.', 'warning');
+                    return;
+                }
+            }
         }
 
         // if file is a PDF, handle differently
@@ -2507,89 +2590,135 @@ class EditorCore extends Component {
         }
 
 
-        // if not a video file just load it then
-        if (!file.type.startsWith('video/')) {
-            this.importProjectAsWickFile(file);
-            return;
+        if (file.type.startsWith('video/')) {
+            return this.openProjectWithConfirmation(file, this.openVideoAsProject);
         }
+        this.importProjectAsWickFile(file);
+    }
 
-        // if an mp4 file then translate it before opening it
+    openVideoAsProject = async (file) => {
+        const fps = await this.promptForVideoFPS(file);
+        if (fps === null) return;
+
+        const original = this.project;
+        const toastID = this.toast(`Loading ${file.name}…`, 'info', { autoClose: false });
+        this._openingVideo = true;
+        this.showWaitOverlay();
+        let videoProject;
         try {
-            const fps = Math.max(1, Math.min(60, Number(prompt("Enter FPS", String(this.project.framerate)) || this.project.framerate)));
-            const toastID = this.toast(`Loading ${file.name}…`, 'info', { autoClose: false });
+            // Opening the menu may already have saved this exact edit. Wait for
+            // that write instead of rotating a duplicate into the backup slot.
+            if (this._autosaveReady) await this._autosaveReady;
+            if (this.project === original && !original.isBlank && (this._autosavePending || !this._autosaveReady)) {
+                this._autosavePending = false;
+                try {
+                    await window.Wick.AutoSave.save(original);
+                } catch (error) {
+                    if (this.project === original) this._autosavePending = true;
+                    throw error;
+                }
+            }
+            if (this.project !== original || this._autosavePending) throw new Error('Project changed while saving.');
 
-            // NOTE: must set up the new project BEFORE importing so assets have
-            // somewhere to live (avoids stale-project console errors).
-            this.setupNewProject();
-            this.projectDidChange({ actionName: 'Reset project' });
+            videoProject = new window.Wick.Project();
+            this.setupNewProject(videoProject);
             this.showWaitOverlay();
-
-            // Extract frames + build GIF asset → adds everything to this.project
-            // bakeAudio: false so we handle audio on the root timeline instead
             const { gifAsset, audioBlob, fps: extractedFps, projectName, width, height } =
                 await this.importMP4AsAsset({
                     file,
                     fps,
                     bakeAudio: false,
-                    onProgress: (msg, p) => this.updateToast(toastID, { text: `${msg} (${Math.round(p || 0)}%)` }),
+                    onProgress: (msg, p) => {
+                        if (this.project === videoProject && this._openingVideo) {
+                            this.updateToast(toastID, { text: `${msg} (${Math.round(p || 0)}%)` });
+                        }
+                    },
                 });
 
-            // Fit project to the video
-            this.project.width = width;
-            this.project.height = height;
-            this.project.framerate = extractedFps;
-            this.project.name = projectName;
+            videoProject.width = width;
+            videoProject.height = height;
+            videoProject.framerate = extractedFps;
+            videoProject.name = projectName;
+            videoProject.recenter();
             this.projectDidChange({ actionName: 'Adjusted settings based on MP4' });
 
-            // Extend the root frame and place the clip on the canvas
-            this.project._children[1].activeFrame.end = this.project._children.length - 3;
+            // Await placement and audio so any failure goes through the same recovery path.
+            const clip = await new Promise(resolve =>
+                videoProject.createClipInstanceFromAsset(gifAsset, width / 2, height / 2, resolve)
+            );
+            if (!clip || this.project !== videoProject) throw new Error('Could not place the video clip.');
+            videoProject.activeFrame.end = clip.timeline.length;
+            this.selectObject(clip);
+            this.setSelectionAttribute('animationType', 'playOnce');
+            this.setSelectionAttribute('isSynced', true);
+            this.clearSelection();
 
-            this.project.createClipInstanceFromAsset(gifAsset, this.project.width / 2, this.project.height / 2, (clip) => {
-                this.selectObject(clip);
-                this.setSelectionAttribute('animationType', 'playOnce');
-                this.setSelectionAttribute('isSynced', true);
-                this.clearSelection();
+            const tl = videoProject.activeTimeline;
+            tl.layers[0].name = "video";
+            const drawingLayer = new window.Wick.Layer();
+            drawingLayer.name = 'Layer';
+            tl.addLayer(drawingLayer);
+            drawingLayer.addFrame(new window.Wick.Frame({ start: 1, end: 1 }));
+            tl.moveLayer(drawingLayer, 0);
 
-                const tl = this.project.activeTimeline;
-                tl.layers[0].name = "video";
+            if (audioBlob) {
+                const audioFile = new File([audioBlob], projectName + ".wav", { type: 'audio/wav' });
+                const sound = await new Promise(resolve => videoProject.importFile(audioFile, resolve));
+                if (!sound || this.project !== videoProject) throw new Error('Could not load video audio.');
+                const audioLayer = new window.Wick.Layer();
+                audioLayer.name = 'audio';
+                tl.addLayer(audioLayer);
+                const frame = new window.Wick.Frame({ start: 1, end: tl.layers[1].frames[0].end });
+                audioLayer.addFrame(frame);
+                frame.sound = sound;
+                tl.activeLayerIndex = 0;
+            }
 
-                // Add an empty drawing layer and move it to the top
-                const drawingLayer = new window.Wick.Layer();
-                drawingLayer.name = 'Layer';
-                tl.addLayer(drawingLayer);
-                drawingLayer.addFrame(new window.Wick.Frame({ start: 1, end: 1 }));
-                tl.moveLayer(drawingLayer, 0);
-                // Layer order: drawing(0), video(1), then audio below
-
-                // Add the audio track if the video had audio
-                if (audioBlob) {
-                    tl.addLayer(new window.Wick.Layer());
-                    // Layer order: drawing(0), video(1), audio(2)
-                    tl.layers[2].name = "audio";
-                    tl.layers[2].addFrame(new window.Wick.Frame());
-                    tl.layers[2].frames[0].end = tl.layers[1].frames[0].end;
-
-                    const audioFile = new File([audioBlob], projectName + ".wav", { type: 'audio/wav' });
-                    this.importFileAsAsset(audioFile, () => {
-                        this.project.loadAssets(() => {
-                            this.setActiveLayerIndex(2);
-                            this.addSoundToActiveFrame(this.project.assets[this.project.assets.length - 1]);
-                            this.setActiveLayerIndex(0);
-                        });
-                    });
-                }
-
-                this.projectDidChange({ actionName: 'Opened MP4 as GIF sequence' });
-                this.updateToast(toastID, { text: `:) Imported ${file.name}`, type: 'success', autoClose: 7000 });
-                this.hideWaitOverlay();
-            });
-
+            this.projectDidChange({ actionName: 'Opened MP4 as GIF sequence' });
+            this.updateToast(toastID, { text: `:) Imported ${file.name}`, type: 'success', autoClose: 7000 });
         } catch (err) {
-            console.error(err);
-            this.toast('Failed to import MP4.', 'error');
+            console.error('Could not open video', err);
+            let text = 'Could not open the video.';
+            if (!videoProject && this.project === original) {
+                text = 'Could not autosave your project. The video was not opened.';
+            } else if (this.project === videoProject) {
+                try {
+                    text = await this.restoreAfterVideoImport(original);
+                } catch (restoreError) {
+                    console.error('Failed to restore the original project', restoreError);
+                    text = 'Could not restore your project. Reopen Candlestick and load the autosave.';
+                }
+            }
+            this.updateToast(toastID, { text, type: 'error', autoClose: 7000 });
+        } finally {
+            this._openingVideo = false;
             this.hideWaitOverlay();
+            if (this._autosavePending) this.requestAutosave();
         }
+    }
 
+    restoreAfterVideoImport = async (original) => {
+        const failedProject = this.project;
+        // AutoSave.load calls back after assets are ready, or with null on a read error.
+        const recovery = original.isBlank ? null : new Promise(resolve =>
+            window.Wick.AutoSave.load(original.uuid, resolve)
+        );
+        let restored = await recovery;
+        if (this.project !== failedProject) return 'Could not open the video.';
+
+        if (!restored || restored.uuid !== original.uuid) {
+            // Opening the video cleared the old project's objects from the engine cache.
+            // Reattach them if the canvas was blank or storage could not be read back.
+            window.Wick.ObjectCache.addObject(original);
+            original.getChildrenRecursive().forEach(obj => window.Wick.ObjectCache.addObject(obj));
+            restored = original;
+        }
+        // The deserializer starts with a blank undo entry. Use the recovered art as the baseline.
+        restored.history.reset();
+        this.setupNewProject(restored, { recovered: true });
+        // A retry without edits can reuse the saved copy that we just loaded.
+        if (restored !== original) this._autosaveReady = recovery;
+        return 'Could not open the video. Your previous project was restored.';
     }
 
     /**

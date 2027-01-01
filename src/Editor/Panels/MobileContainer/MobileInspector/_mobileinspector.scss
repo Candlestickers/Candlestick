@@ -33,13 +33,14 @@ $inspector-transition-duration: 0.2s;
 
 .mobile-inspector {
   background-color: $mobile-panel-background;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100%;
-  overflow: auto;
+  overflow: hidden;
   box-sizing: border-box;
   border-right: $editor-outline-padding solid $editor-primary-outline;
   font-family: 'Nunito Sans';
-  overflow: hidden;
   margin: 0;
 }
 
@@ -139,4 +140,17 @@ $inspector-transition-duration: 0.2s;
 .mobile-inspector-title-prefix {
   color: #666666;
   margin-right: 8px;
+}
+
+.mobile-side-panel .mobile-inspector-title {
+  width: 100%;
+  padding: 4px 8px;
+
+  .mobile-inspector-title-prefix {
+    display: none;
+  }
+
+  .mobile-inspector-name {
+    width: 65%;
+  }
 }

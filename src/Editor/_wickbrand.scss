@@ -77,6 +77,10 @@ $editor-green-highlight-dark: $wick-cs-pink-text;
 
 $editor-canvas-border: #6A6A6A;
 
+.mobile-editor-body {
+  --editor-canvas-border: #A6A6A6;
+}
+
 $editor-outline-padding: 4px;
 $editor-input-border-width: 3px;
 $editor-panel-padding: 10px;
@@ -210,6 +214,7 @@ $mobile-panel-background: #191919;
 $timeline-red: #FA8A87;
 $inspector-teal: #f74fd5;
 $code-pink: #FA73FA;
+$tool-purple: #B78AFA;
 $asset-green: #BAFA98;
 
 $inspector-tab-background: #262626;
@@ -346,7 +351,7 @@ $docked-margin: 6px;
 
 // Export some colors to be used in JS in some places (canvas, timeline)
 :export {
-  editorCanvasBorder: $editor-canvas-border;
+  editorCanvasBorder: var(--editor-canvas-border, #{$editor-canvas-border});
 }
 
 button:focus, input:focus {

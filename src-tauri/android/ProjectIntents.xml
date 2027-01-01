@@ -1,0 +1,22 @@
+<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:scheme="content" android:mimeType="application/wick" />
+    <data android:mimeType="application/x-wick" />
+</intent-filter>
+<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:scheme="content" android:host="*" android:mimeType="*/*" />
+    <data android:pathPattern=".*\\.wick" />
+    <data android:pathPattern=".*\\.WICK" />
+    <data android:pathSuffix=".wick" />
+    <data android:pathSuffix=".WICK" />
+</intent-filter>
+<!-- Downloads exposes document IDs rather than names. Check DISPLAY_NAME before reading. -->
+<intent-filter>
+    <action android:name="android.intent.action.VIEW" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:scheme="content" android:host="com.android.providers.downloads.documents"
+          android:pathPrefix="/document/" android:mimeType="application/octet-stream" />
+</intent-filter>

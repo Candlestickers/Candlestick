@@ -73,3 +73,12 @@
     justify-content: flex-start;
     padding-left: 16px;
 }
+
+body:has(#editor.mobile-landscape) .mobile-menu-options-container {
+    margin: 0;
+    padding-block: 8px;
+
+    .mobile-menu-button { padding-left: 48px; }
+    .mobile-menu-icon { width: min(12vh, 48px); height: auto; }
+    .mobile-menu-option-text { height: auto; font-size: min(9vh, 32px); left: 12px; }
+}

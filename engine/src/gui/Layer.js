@@ -25,6 +25,12 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
 
         this.canAutoScrollY = true;
 
+        this.renameButton = new Wick.GUIElement.ActionButton(model, {
+            icon: 'rename_layer',
+            tooltip: 'Rename Layer',
+            clickFn: () => this.canvas.dispatchEvent(new CustomEvent('wickRenameLayer', { detail: model }))
+        });
+
         this.hideButton = new Wick.GUIElement.LayerButton(model, {
             toggledTooltip: 'Show Layer',
             untoggledTooltip: 'Hide Layer',
@@ -110,19 +116,25 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
         ctx.fillStyle = this.model.isActive
           ? Wick.GUIElement.LAYER_LABEL_ACTIVE_FONT_COLOR
           : Wick.GUIElement.LAYER_LABEL_INACTIVE_FONT_COLOR;
-        ctx.fillText(this.model.name, 57, this.gridCellHeight / 2 + 6);
+        ctx.fillText(this.model.name, this.project.usingTouch ? 36 : 57, this.gridCellHeight / 2 + 6);
         ctx.restore();
 
-        // Buttons
-        ctx.save();
-        ctx.translate(20, this.gridCellHeight / 2);
-            this.hideButton.draw(this.model.hidden ? 'eye_closed' : 'eye_open', this.model.hidden);
-        ctx.restore();
+        if (this.project.usingTouch) {
+            ctx.save();
+            ctx.translate(20, this.gridCellHeight / 2);
+            this.renameButton.draw(true);
+            ctx.restore();
+        } else {
+            ctx.save();
+            ctx.translate(20, this.gridCellHeight / 2);
+            this.hideButton.draw();
+            ctx.restore();
 
-        ctx.save();
-        ctx.translate(40, this.gridCellHeight / 2);
-            this.lockButton.draw(this.model.locked ? 'lock_closed' : 'lock_open', this.model.locked);
-        ctx.restore();
+            ctx.save();
+            ctx.translate(40, this.gridCellHeight / 2);
+            this.lockButton.draw();
+            ctx.restore();
+        }
 
         // Reordering ghost
         if(this.mouseState === 'down') {

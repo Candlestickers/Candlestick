@@ -32,7 +32,7 @@ Wick.Timeline = class extends Wick.Base {
 
         this._playing = true;
 
-        this._fillGapsMethod = localStorage.getItem('wickEditorFillGapsMethod') || "auto_extend";
+        this._fillGapsMethod = localStorage.getItem('wickEditorFillGapsMethod') || Wick.Timeline.DEFAULT_FILL_GAPS_METHOD;
         this._frameForced = false;
     }
 
@@ -507,4 +507,81 @@ Wick.Timeline = class extends Wick.Base {
             }));
         });
     }
+
+    // Plan the entire step before editing so no layer can move past frame one
+    planFrameStep(frames, { move = 0, resize = 0, length }) {
+        const direction = move < 0 ? -1 : 1;
+        const selected = new Set(frames);
+        const layers = new Set(frames.map(frame => frame.parentLayer));
+        const changes = [];
+        for (const layer of layers) {
+            if (!layer || layer.locked || layer.parentTimeline !== this) return null;
+            const ordered = layer.frames.sort((a, b) => direction * (a.start - b.start));
+            let edge = direction > 0 ? 0 : Infinity;
+            for (const frame of ordered) {
+                let { start, end } = frame;
+                if (selected.has(frame)) {
+                    start += move;
+                    end = start + (length ?? Math.max(1, frame.length + resize)) - 1;
+                }
+
+                // Use blank space first, then push occupied frames without shortening them
+                const overlap = direction > 0 ? edge - start + 1 : end - edge + 1;
+                if (overlap > 0) {
+                    const blank = !selected.has(frame) && !frame.identifier && !frame.name &&
+                        !frame.sound && !frame.hasContentfulScripts && !frame.getChildren().length;
+                    if (!blank || direction > 0) start += direction * overlap;
+                    if (!blank || direction < 0) end += direction * overlap;
+                }
+                if (end >= start) {
+                    if (start < 1) return null;
+                    edge = direction > 0 ? end : start;
+                }
+                if (start !== frame.start || end !== frame.end) changes.push({ frame, start, end });
+            }
+        }
+        return { layers, changes };
+    }
+
+    stepSelectedFrames(edit) {
+        const frames = this.project.selection.getSelectedObjects('Frame');
+        const step = this.planFrameStep(frames, edit);
+        if (!step || !step.changes.length) return false;
+
+        const active = this.activeFrame;
+        let playhead = this.playheadPosition;
+        for (const { frame, start, end } of step.changes) {
+            if (end < start) {
+                frame.parentLayer.removeChild(frame);
+                continue;
+            }
+            if (frame === active) {
+                playhead = Math.min(end, start + playhead - frame.start);
+            }
+            frame.start = start;
+            frame.end = end;
+        }
+
+        step.layers.forEach(layer => this._fillMovedFrameGaps(layer));
+        this.playheadPosition = playhead;
+        return true;
+    }
+
+    // Fill each edited layer once, without rescanning the timeline for every new blank
+    _fillMovedFrameGaps(layer) {
+        let previous = null;
+        for (const frame of layer.frames.sort((a, b) => a.start - b.start)) {
+            const start = previous ? previous.end + 1 : 1;
+            if (start < frame.start) {
+                if (this.fillGapsMethod === 'auto_extend' && previous && !previous.isSelected) {
+                    previous.end = frame.start - 1;
+                } else {
+                    layer.addChild(new Wick.Frame({ start, end: frame.start - 1 }));
+                }
+            }
+            previous = frame;
+        }
+    }
 }
+
+Wick.Timeline.DEFAULT_FILL_GAPS_METHOD = 'auto_extend';

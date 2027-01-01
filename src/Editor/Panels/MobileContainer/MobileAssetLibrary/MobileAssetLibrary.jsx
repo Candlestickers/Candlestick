@@ -113,6 +113,7 @@ class MobileAssetLibrary extends Component {
             textContainerClassName="mobile-asset-library-action-button-text-container"
             color="green"
             action={this.openBuiltinAssetLibrary}
+            useClickEvent
             id="button-asset-builtin"
             icon="add-dark"
             iconClassName="mobile-asset-library-icon"

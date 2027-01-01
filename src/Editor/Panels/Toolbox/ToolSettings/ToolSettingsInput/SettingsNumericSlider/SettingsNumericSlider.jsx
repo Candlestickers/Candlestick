@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import ReactDOM from 'react-dom';
 
 import WickInput from 'Editor/Util/WickInput/WickInput';
@@ -15,20 +15,35 @@ export default function SettingsNumericSlider (props) {
   const popoverRef = useRef(null);
   const [popoverStyle, setPopoverStyle] = useState({});
 
-  // Calculate position and open the slider popover
-  function openSlider() {
-    if (triggerRef.current) {
+  const editorEl = document.getElementById('editor') || document.body;
+  const openSlider = () => setSliderOn(true);
+
+  useLayoutEffect(() => {
+    if (!sliderOn) return;
+    const toolbar = triggerRef.current.closest('.tool-box-small');
+
+    // Keep the slider beside its input when scrolling or opening the keyboard
+    function positionSlider() {
       const rect = triggerRef.current.getBoundingClientRect();
-      setPopoverStyle({
-        position: 'fixed',
-        top: rect.bottom + 4,
-        left: rect.left + rect.width / 2,
-        transform: 'translateX(-50%)',
-        zIndex: 100,
-      });
+      if (!props.isMobile) {
+        setPopoverStyle({ top: rect.bottom + 4, left: rect.left + rect.width / 2, transform: 'translateX(-50%)' });
+      } else if (editorEl.classList.contains('mobile-landscape')) {
+        const top = Math.max(4, Math.min(rect.top, window.innerHeight - 48));
+        setPopoverStyle({ top, left: rect.right + 12, width: 180 });
+      } else {
+        setPopoverStyle({ top: rect.bottom + 24, right: 8, width: 180 });
+      }
     }
-    setSliderOn(true);
-  }
+
+    positionSlider();
+    if (!toolbar) return;
+    toolbar.addEventListener('scroll', positionSlider);
+    window.addEventListener('resize', positionSlider);
+    return () => {
+      toolbar.removeEventListener('scroll', positionSlider);
+      window.removeEventListener('resize', positionSlider);
+    };
+  }, [sliderOn, props.isMobile, editorEl]);
 
   // Close when clicking outside both the trigger and the popover
   useEffect(() => {
@@ -43,8 +58,6 @@ export default function SettingsNumericSlider (props) {
     document.addEventListener('mousedown', handleOuterClick);
     return () => document.removeEventListener('mousedown', handleOuterClick);
   }, [sliderOn]);
-
-  const editorEl = document.getElementById('editor') || document.body;
 
   return (
     <div className="settings-numeric-slider">
@@ -68,7 +81,7 @@ export default function SettingsNumericSlider (props) {
         <div
           ref={popoverRef}
           className="settings-numeric-slider-container"
-          style={popoverStyle}
+          style={{ position: 'fixed', zIndex: 100, ...popoverStyle }}
         >
           <WickInput
             type="slider"

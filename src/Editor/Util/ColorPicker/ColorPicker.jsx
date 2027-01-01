@@ -178,12 +178,12 @@ export default function ColorPicker (props) {
     if (!selectionGiven) return;
     props.getSelection().selectedStopIndex = index;
   };
-  let selectedObjectsBounds = selectionGiven && props.getSelection().view._getSelectedObjectsBounds();
+  let selectedObjectsBounds = open && selectionGiven && props.getSelection().view._getSelectedObjectsBounds();
 
   return (
       <button
         className={"btn-color-picker" + (props.stroke ? " btn-color-picker-stroke" : "")}
-        aria-label="color picker button"
+        aria-label={props['aria-label'] || 'color picker button'}
         id={itemID}
         onClick={toggle}
         style={{
@@ -195,6 +195,7 @@ export default function ColorPicker (props) {
           <Popover
             tabIndex={-1}
             id={popoverID}
+            innerClassName={props.popoverClassName}
             placement={props.placement}
             isOpen={open}
             toggle={toggle}

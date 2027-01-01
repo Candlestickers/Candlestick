@@ -37,6 +37,15 @@ Wick.AutoSave = class {
         return 'autosave_';
     }
 
+    static get MAX_RECENT_PROJECTS () {
+        return 10;
+    }
+
+    // Keep versioned recovery data independent of the legacy Delete action.
+    static get VERSIONS_PREFIX () {
+        return 'autosaveVersions_';
+    }
+
     /**
      * Saves a given project to localforage.
      * @param {Wick.Project} project - the project to store in the AutoSave system.
@@ -46,25 +55,36 @@ Wick.AutoSave = class {
         var autosaveData = this.generateAutosaveData(project);
         if(Wick.AutoSave.ENABLE_PERF_TIMERS) console.timeEnd('serialize step')
 
-        if(Wick.AutoSave.ENABLE_PERF_TIMERS) console.time('localforage step')
-        this.addAutosaveToList(autosaveData, () => {
-            this.writeAutosaveData(autosaveData, () => {
-                if(Wick.AutoSave.ENABLE_PERF_TIMERS) console.timeEnd('localforage step')
-                callback();
-            })
+        // Serialize overlapping saves so they don't both rotate the same revision.
+        const write = this._pendingSave.then(async () => {
+            await this.writeAutosaveData(autosaveData);
+            await this.addAutosaveToList(autosaveData);
         });
+        this._pendingSave = write.catch(error => console.error('Autosave failed', error));
+        return callback ? write.then(() => callback(), error => callback(error)) : write;
     }
 
     /**
      * Loads a given project from localforage.
      * @param {string} uuid - the UUID of the project to load from the AutoSave system.
      * @param {function} callback
+     * @param {boolean} previous - explicitly recover the older snapshot.
      */
-    static load (uuid, callback) {
-        this.readAutosaveData(uuid, autosaveData => {
-            this.generateProjectFromAutosaveData(autosaveData, project => {
-                callback(project);
-            })
+    static load (uuid, callback, previous = false) {
+        return this.readVersions(uuid).then(({ latest, backup }) => {
+            const data = previous ? backup : latest || backup;
+            if (!data) throw new Error('Autosave unavailable for project: ' + uuid);
+            try {
+                this.generateProjectFromAutosaveData(data, callback);
+            } catch (error) {
+                if (!backup || data === backup) throw error;
+                // On the next save, keep the version we could actually open.
+                this._failedRevisions.set(uuid, latest.lastModified);
+                this.generateProjectFromAutosaveData(backup, callback);
+            }
+        }).catch(error => {
+            console.error('Could not restore autosave', error);
+            callback(null);
         });
     }
 
@@ -127,19 +147,14 @@ Wick.AutoSave = class {
     }
 
     /**
-     * Adds autosaved project data to the list of autosaved projects.
-     * @param {Object} projectData -
+     * Move this project to the front only after its snapshots have been stored
      */
-    static addAutosaveToList (autosaveData, callback) {
-        this.getAutosavesList((list) => {
-            list.push({
-                uuid: autosaveData.projectData.uuid,
-                lastModified: autosaveData.lastModified,
-            });
-            this.updateAutosavesList(list, () => {
-                callback();
-            })
-        });
+    static async addAutosaveToList (autosaveData, callback) {
+        const uuid = autosaveData.projectData.uuid;
+        const list = await this.getAutosavesList();
+        const recent = list.filter(item => item.uuid !== uuid);
+        recent.unshift({ uuid, lastModified: autosaveData.lastModified });
+        await this.updateAutosavesList(recent.slice(0, this.MAX_RECENT_PROJECTS), callback);
     }
 
     /**
@@ -161,17 +176,18 @@ Wick.AutoSave = class {
      * Get the list of autosaved projects currently in the AutoSave system.
      * @param {function} callback - function to be passed object containing all autosaved projects.
      */
-    static getAutosavesList (callback) {
-        localforage.getItem(this.AUTOSAVES_LIST_KEY).then(result => {
-            var projectList = result || [];
-
-            // Sort by lastModified
-            projectList.sort((a,b) => {
-                return b.lastModified - a.lastModified;
-            });
-
-            callback(projectList);
-        });
+    static async getAutosavesList (callback) {
+        const list = await localforage.getItem(this.AUTOSAVES_LIST_KEY) || [];
+        // Old lists may reference the same project many times. Keep its newest entry.
+        list.sort((a, b) => b.lastModified - a.lastModified);
+        const recent = new Map();
+        for (const entry of list) {
+            if (!recent.has(entry.uuid)) recent.set(entry.uuid, entry);
+            if (recent.size === this.MAX_RECENT_PROJECTS) break;
+        }
+        const projects = Array.from(recent.values());
+        if (callback) callback(projects);
+        return projects;
     }
 
     /**
@@ -179,33 +195,43 @@ Wick.AutoSave = class {
      * @param {Object} autosaveList - the list of projects
      * @param {function} callback - called when saving is finished
      */
-    static updateAutosavesList (autosaveList, callback) {
-        localforage.setItem(this.AUTOSAVES_LIST_KEY, autosaveList).then(result => {
-            callback();
-        });
+    static async updateAutosavesList (autosaveList, callback) {
+        await localforage.setItem(this.AUTOSAVES_LIST_KEY, autosaveList);
+        if (callback) callback();
     }
 
     /**
      * Save project data into the autosave system.
      * @param {Object} autosaveData - Autosave data of a project, use generateAutosaveData to create this object
      */
-    static writeAutosaveData (autosaveData, callback) {
-        localforage.setItem(this.AUTOSAVE_DATA_PREFIX + autosaveData.projectData.uuid, autosaveData).then(() => {
-            callback();
+    static async writeAutosaveData (autosaveData, callback) {
+        const uuid = autosaveData.projectData.uuid;
+        const { latest, backup } = await this.readVersions(uuid);
+        // A single storage write replaces the pair or leaves both versions intact.
+        const failed = latest && this._failedRevisions.has(uuid) &&
+            this._failedRevisions.get(uuid) === latest.lastModified;
+        await localforage.setItem(this.VERSIONS_PREFIX + uuid, {
+            latest: autosaveData,
+            backup: failed ? backup : latest || backup,
         });
+        this._failedRevisions.delete(uuid);
+        if (callback) callback();
+    }
+
+    static async readVersions (uuid) {
+        const versions = await localforage.getItem(this.VERSIONS_PREFIX + uuid);
+        if (versions) return versions;
+        // Existing installations have a single snapshot per UUID.
+        const latest = await localforage.getItem(this.AUTOSAVE_DATA_PREFIX + uuid);
+        return { latest, backup: null };
     }
 
     /**
      * Load project data from the autosave system.
      * @param {string} uuid - the UUID of the project to load
      */
-    static readAutosaveData (uuid, callback) {
-        localforage.getItem(this.AUTOSAVE_DATA_PREFIX + uuid).then(result => {
-            if(!result) {
-                console.error('Could not load autosaveData for project: ' + uuid);
-            }
-            callback(result);
-        });
+    static readAutosaveData (uuid, callback, previous = false) {
+        this.readVersions(uuid).then(({ latest, backup }) => callback(previous ? backup : latest));
     }
 
     /**
@@ -220,3 +246,5 @@ Wick.AutoSave = class {
 }
 
 Wick.AutoSave.ENABLE_PERF_TIMERS = false;
+Wick.AutoSave._pendingSave = Promise.resolve();
+Wick.AutoSave._failedRevisions = new Map();

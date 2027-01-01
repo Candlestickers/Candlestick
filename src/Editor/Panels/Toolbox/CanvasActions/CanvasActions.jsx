@@ -7,6 +7,17 @@ import './_canvasactions.scss';
 var classNames = require("classnames");
 
 class CanvasActions extends Component {
+  componentDidUpdate() {
+    const { available } = this.props;
+    if (!available) return;
+
+    // adjust canvas actions in menu based on selection
+    if (!available.more && this.props.showCanvasActions) this.props.toggleCanvasActions(false);
+    if (!available.boolean && this.props.showBooleanCanvasActions) this.props.toggleBooleanCanvasActions(false);
+    if (!available.layers && this.props.showLayersCanvasActions) this.props.toggleLayersCanvasActions(false);
+    if (!available.alignment && this.props.showAlignmentCanvasActions) this.props.toggleAlignmentCanvasActions(false);
+  }
+
   renderActionButton(action) {
     return (
       <ActionButton
@@ -42,13 +53,13 @@ class CanvasActions extends Component {
   }
 
   renderLayersActions = () => {
+    const { available, editorActions } = this.props;
     return (
       <div className={classNames('actions-container', this.props.renderSize === "small" && "vertical")}>
-        {this.renderActionButton(this.props.editorActions.sendToBack)}
-        {this.renderActionButton(this.props.editorActions.sendBackward)}
-        {this.renderActionButton(this.props.editorActions.sendForward)}
-        {this.renderActionButton(this.props.editorActions.sendToFront)}
-        {/* -H.A. */}
+        {(!available || available.backward) && this.renderActionButton(editorActions.sendToBack)}
+        {(!available || available.backward) && this.renderActionButton(editorActions.sendBackward)}
+        {(!available || available.forward) && this.renderActionButton(editorActions.sendForward)}
+        {(!available || available.forward) && this.renderActionButton(editorActions.sendToFront)}
       </div>
     );
   }
@@ -69,11 +80,12 @@ class CanvasActions extends Component {
   }
 
   render () {
+    const { available, renderSize, isMobileLandscape } = this.props;
+    const menuProps = { mobile: renderSize === "small", placement: isMobileLandscape ? "right" : "bottom" };
     return (
       <div>
-        {/* ALL MENU */}
-        <PopupMenu
-          mobile={this.props.renderSize === "small"}
+        {(!available || available.more) && <PopupMenu
+          {...menuProps}
           isOpen={this.props.showCanvasActions}
           toggle={this.props.toggleCanvasActions}
           target="more-canvas-actions-popover-button"
@@ -82,11 +94,10 @@ class CanvasActions extends Component {
           <div className={classNames("canvas-actions-widget", this.props.renderSize === "small" && "vertical")}>
             {!this.props.previewPlaying && this.renderActions()}
           </div>
-        </PopupMenu>
+        </PopupMenu>}
 
-        {/* ALL MENU */}
-        <PopupMenu
-          mobile={this.props.renderSize === "small"}
+        {(!available || available.boolean) && <PopupMenu
+          {...menuProps}
           isOpen={this.props.showBooleanCanvasActions}
           toggle={this.props.toggleBooleanCanvasActions}
           target="boolean-canvas-actions-popover-button"
@@ -95,11 +106,10 @@ class CanvasActions extends Component {
           <div className={classNames("canvas-actions-widget", this.props.renderSize === "small" && "vertical")}>
             {!this.props.previewPlaying && this.renderBooleanActions()}
           </div>
-        </PopupMenu>
+        </PopupMenu>}
 
-        {/* ALL MENU */}
-        <PopupMenu
-          mobile={this.props.renderSize === "small"}
+        {(!available || available.layers) && <PopupMenu
+          {...menuProps}
           isOpen={this.props.showLayersCanvasActions}
           toggle={this.props.toggleLayersCanvasActions}
           target="layers-canvas-actions-popover-button"
@@ -108,11 +118,10 @@ class CanvasActions extends Component {
           <div className={classNames("canvas-actions-widget", this.props.renderSize === "small" && "vertical")}>
             {!this.props.previewPlaying && this.renderLayersActions()}
           </div>
-        </PopupMenu>
+        </PopupMenu>}
 
-        {/* ALL MENU */}
-        <PopupMenu
-          mobile={this.props.renderSize === "small"}
+        {(!available || available.alignment) && <PopupMenu
+          {...menuProps}
           isOpen={this.props.showAlignmentCanvasActions}
           toggle={this.props.toggleAlignmentCanvasActions}
           target="alignment-canvas-actions-popover-button"
@@ -121,7 +130,7 @@ class CanvasActions extends Component {
           <div className={classNames("canvas-actions-widget", this.props.renderSize === "small" && "vertical")}>
             {!this.props.previewPlaying && this.renderAlignmentActions()}
           </div>
-        </PopupMenu>
+        </PopupMenu>}
 
 
       </div>

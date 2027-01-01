@@ -55,7 +55,7 @@ export default function MobileInspectorTabbedInterface (props) {
 
     let children = props.children.filter(obj => obj);
     return (
-        <div className={classNames("mobile-inspector-tabbed-interface", props.className)}>
+        <div key={selectedTab} className={classNames("mobile-inspector-tabbed-interface", props.className)}>
             {renderTabs()}
             <div className={classNames("mobile-inspector-tabbed-interface-body", props.bodyClassName)}>
                 {children[props.tabs.map((tab) => tab.label).indexOf(selectedTab)]}

@@ -18,6 +18,7 @@
  */
 
 import React, { Component } from 'react';
+import { createPortal } from 'react-dom';
 
 import './_mobiletabbedinterface.scss';
 
@@ -66,14 +67,17 @@ class MobileTabbedInterface extends Component {
      * Renders the selectable tab bar.
      */
     renderTabs = () => {
+        const { tabs, vertical } = this.props;
         return (
-            <div role="tablist" className="mobile-tabbed-interface-main-tab-container">
-                {this.props.tabs.map( (tab, i) => 
+            <div role="tablist" aria-orientation={vertical ? 'vertical' : 'horizontal'}
+                className="mobile-tabbed-interface-main-tab-container">
+                {tabs.map(tab =>
                     <button
                     role="tab"
                     aria-label={tab.label}
                     aria-selected={this.selectedTab === tab.label}
-                    key={`tab-${tab.label}-${i}`}
+                    aria-expanded={this.selectedTab === tab.label && !this.props.collapsed}
+                    key={tab.label}
                     className={classNames("mobile-tabbed-interface-main-tab", 
                                           "mobile-"+tab.label+"-tab", 
                                           this.props.tabClassName, 
@@ -91,8 +95,8 @@ class MobileTabbedInterface extends Component {
     render() {
         return (
             <div className={classNames("mobile-tabbed-interface", this.props.className)}>
-                {this.renderTabs()}
-                <div className={classNames("mobile-tabbed-interface-body", this.props.bodyClassName)}>
+                {this.props.tabStrip ? createPortal(this.renderTabs(), this.props.tabStrip) : this.renderTabs()}
+                <div className={classNames("mobile-tabbed-interface-body", this.props.bodyClassName)} hidden={this.props.collapsed}>
                     {this.props.children[this.props.tabs.map((tab) => tab.label).indexOf(this.selectedTab)]}
                 </div>
             </div>

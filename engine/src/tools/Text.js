@@ -28,6 +28,7 @@ Wick.Tools.Text = class extends Wick.Tool {
 
         this.hoveredOverText = null;
         this.editingText = null;
+        this._pendingTap = null;
     }
 
     get doubleClickEnabled () {
@@ -51,20 +52,24 @@ Wick.Tools.Text = class extends Wick.Tool {
     }
 
     onDeactivate (e) {
+        this.cancel();
         if(this.editingText) {
             this.finishEditingText();
         }
         this.hoveredOverText = null;
     }
 
+    _editableText (item) {
+        return item && item.className === 'PointText' && !item.parent.parent ? item : null;
+    }
+
     onMouseMove (e) {
         super.onMouseMove(e);
 
-        if(e.item && e.item.className === 'PointText' && !e.item.parent.parent) {
-            this.hoveredOverText = e.item;
+        this.hoveredOverText = this._editableText(e.item);
+        if(this.hoveredOverText) {
             this.setCursor('text');
         } else {
-            this.hoveredOverText = null;
             this.setCursor('url(cursors/text.png) 32 32, auto');
         }
     }
@@ -76,20 +81,32 @@ Wick.Tools.Text = class extends Wick.Tool {
             return;
         }
 
-        let oldTargetOnClick = e.event.target.onclick;
-        const targetOnClick = targetEvent => {
-            oldTargetOnClick && oldTargetOnClick(targetEvent);
-            e.event.target.onclick = oldTargetOnClick;
-            this.editingText.focus();
-        }
         if (this.editingText) {
             this.finishEditingText();
-        } else if(this.hoveredOverText) {
-            this.editingText = this.hoveredOverText;
-            e.item.edit(this.project.view.paper);
-            e.event.target.onclick = targetOnClick;
+            return;
+        }
+
+        // A second finger can turn this touch into a gesture before release.
+        if (e.event.type === 'touchstart' || e.event.pointerType === 'touch') {
+            this._pendingTap = { point: e.point, text: this._editableText(e.item) };
+            return;
+        }
+
+        this._editAt(e.point, this.hoveredOverText);
+        const target = e.event.target;
+        const oldTargetOnClick = target.onclick;
+        target.onclick = targetEvent => {
+            oldTargetOnClick && oldTargetOnClick(targetEvent);
+            target.onclick = oldTargetOnClick;
+            if (this.editingText) this.editingText.focus();
+        };
+    }
+
+    _editAt (point, existingText) {
+        if (existingText) {
+            this.editingText = existingText;
         } else {
-            var text = new this.paper.PointText(e.point);
+            var text = new this.paper.PointText(point);
             text.justification = 'left';
             text.fillColor = this.getSetting('fillColor').rgba;
             text.content = 'Text';
@@ -105,22 +122,27 @@ Wick.Tools.Text = class extends Wick.Tool {
             this.project.view.render();
 
             this.editingText = wickText.view.item;
-            this.editingText.edit(this.project.view.paper);
-            e.event.target.onclick = targetOnClick;
-
-            //this.fireEvent('canvasModified');
         }
+        this.editingText.edit(this.project.view.paper);
     }
 
-    onMouseDrag (e) {
-        if (window.Wick && Wick.gesture && Wick.gesture.active) return;
+    cancel () {
+        this._pendingTap = null;
     }
 
     onMouseUp (e) {
+        const tap = this._pendingTap;
+        if (!tap) return;
+        this.cancel();
 
+        const event = e.event;
+        if (Wick.gesture.active || event.type === 'touchcancel' || event.type === 'pointercancel') return;
+        if (event.touches && (event.touches.length || event.changedTouches.length > 1)) return;
+        this._editAt(tap.point, tap.text);
     }
 
     reset () {
+        this.cancel();
         this.finishEditingText();
     }
 

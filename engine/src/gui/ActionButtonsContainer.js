@@ -30,6 +30,14 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
             }
         });
 
+        this.selectFramesButton = new Wick.GUIElement.ActionButton(this.model, {
+            tooltip: 'Select Multiple Frames',
+            icon: 'select_frames',
+            clickFn: () => {
+                this.project.multiSelectFrames = !this.project.multiSelectFrames;
+            }
+        });
+
         this.insertBlankFrameButton = new Wick.GUIElement.ActionButton(this.model, {
             tooltip: 'Add Frame',
             icon: 'cut_frame',
@@ -88,14 +96,17 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
         ctx.rect(0, 0, Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.NUMBER_LINE_HEIGHT);
         ctx.fill();
 
-        // Bottom background
-        ctx.fillStyle = '#111';
-        ctx.beginPath();
-        ctx.rect(0, this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.SCROLLBAR_SIZE, Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.SCROLLBAR_SIZE);
-        ctx.fill();
+        if (!this.project.usingTouch || !Wick.GUIElement.IS_MOBILE) {
+            ctx.fillStyle = '#111';
+            ctx.beginPath();
+            ctx.rect(0, this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.SCROLLBAR_SIZE, Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.SCROLLBAR_SIZE);
+            ctx.fill();
+        }
 
         // Only draw action buttons on bottom if we're not on mobile.
         if (!Wick.GUIElement.IS_MOBILE) {
+            const buttonY = this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.SCROLLBAR_SIZE / 2;
+
             // Gap Fill Mode button
             ctx.save();
             var method = this.project.model.activeTimeline.fillGapsMethod;
@@ -104,20 +115,19 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
             } else if (method === 'blank_frames') {
                 this.fillGapsModeButton.icon = 'gap_fill_menu_blank_frames';
             }
-            ctx.translate(18, this.canvas.height - Wick.GUIElement.NUMBER_LINE_HEIGHT - 4);
+            ctx.translate(18, buttonY);
                 this.fillGapsModeButton.draw(true);
             ctx.restore();
 
             // Frame Size button
             ctx.save();
-            ctx.translate(54, this.canvas.height - Wick.GUIElement.NUMBER_LINE_HEIGHT - 4);
+            ctx.translate(54, buttonY);
                 this.gridSizeButton.draw(true);
             ctx.restore();
         }
 
 
         var tweenButtonIsActive = this.model.project.canCreateTween;
-        var deleteButtonIsActive = this.model.project.selection.getSelectedObjects('Timeline').length > 0;
         ctx.save();
 
         ctx.save();
@@ -127,11 +137,16 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
         var leftOfContainer = Wick.GUIElement.LAYERS_CONTAINER_WIDTH + bump - widthOfActionButtonContainer;
 
         ctx.translate(leftOfContainer, 0);
-            // Delete Frame button
             ctx.save();
-            ctx.globalAlpha = deleteButtonIsActive ? 1.0 : 0.3;
             ctx.translate(0, 20);
+            if (this.project.usingTouch) {
+                this.selectFramesButton.toggled = this.project.multiSelectFrames;
+                this.selectFramesButton.draw(true);
+            } else {
+                const deleteButtonIsActive = this.model.project.selection.location === 'Timeline';
+                ctx.globalAlpha = deleteButtonIsActive ? 1.0 : 0.3;
                 this.deleteFrameButton.draw(deleteButtonIsActive);
+            }
             ctx.restore();
 
             // Insert Blank Frame Button

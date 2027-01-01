@@ -37,19 +37,23 @@ class ToolButton extends Component {
   }
   
   renderSelectButton = () => {
+    const { name, icon = name, shortcutTools = [name] } = this.props;
     return (
       <ActionButton
         color="tool"
-        isActive={ () => this.props.getActiveToolName() === this.props.name }
-        id={"tool-button-" + this.props.name}
+        isActive={ () => this.props.getActiveToolName() === name }
+        id={"tool-button-" + icon}
         tooltip={this.props.tooltip}
-        tooltipHotkey={this.getHotKey('activate-' + this.props.name)}
+        tooltipHotkey={shortcutTools.map(tool => this.getHotKey('activate-' + tool)).filter(Boolean).join(' / ')}
         action={this.props.action ? this.props.action : this.actionDefault}
+        disabled={this.props.disabled}
+        buttonProps={{ disabled: this.props.disabled }}
+        useClickEvent={this.props.useClickEvent}
         secondaryAction={this.props.secondaryAction}
         tooltipPlace={this.props.tooltipPlace ? this.props.tooltipPlace : "bottom"}
-        icon={this.props.name}
+        icon={icon}
         className="tool-button-select"
-        iconClassName={classNames("tool-button-icon", this.props.iconClassName)}
+        iconClassName={classNames("tool-button-icon", this.props.iconClassName, { disabled: this.props.disabled })}
         dropdown={this.props.dropdown}
         />
     )

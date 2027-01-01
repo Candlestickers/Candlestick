@@ -18,6 +18,7 @@
  */
 
 import React, { useEffect } from 'react';
+import { isMobile } from 'react-device-detect';
 import ErrorBoundary from './Util/ErrorBoundary';
 import { Slide } from 'react-toastify';
 import { ToastContainer } from 'react-toastify';
@@ -52,20 +53,22 @@ export default function EditorWrapper(props) {
                 autoClose={5000}
                 hideProgressBar={false}
                 newestOnTop={false}
-                closeOnClick
+                closeOnClick={!isMobile}
                 rtl={false}
                 pauseOnFocusLoss
                 draggable
-                pauseOnHover
+                draggablePercent={40}
+                pauseOnHover={!isMobile}
                 icon={false} />
             <GlobalHotKeys
                 allowChanges={true}
                 keyMap={props.editor.getKeyMap()}
                 handlers={props.editor.getKeyHandlers()} />
-            <div id="editor" className="theme-default">
+            <div id="editor" className={props.editor.isMobileLandscape ? "theme-default mobile-landscape" : "theme-default"}>
                 <ModalHandler
                     getRenderSize={props.editor.getRenderSize}
                     activeModalName={props.editor.state.activeModalName}
+                    videoPrompt={props.editor.state.videoPrompt}
                     openModal={props.editor.openModal}
                     closeActiveModal={props.editor.closeActiveModal}
                     queueModal={props.editor.queueModal}
