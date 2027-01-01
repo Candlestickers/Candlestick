@@ -34,11 +34,17 @@ Wick.Tools.Brush = class extends Wick.Tool {
 
         this.name = 'brush';
 
-        this.BRUSH_POINT_SPACING = 0.2;
         this.BRUSH_STABILIZER_LEVEL = 3;
-        this.POTRACE_RESOLUTION = 1.0;
+        this.POTRACE_RESOLUTION = 1.0; // kept for reference; runtime value comes from getSetting('brushPotraceDetail')
+        this.BRUSH_SCATTER_FACTOR = 1.4;
 
         this.MIN_PRESSURE = 0.14;
+
+        this.TARGET_BRUSH_SIZE = 50;
+        this.MAX_RESOLUTION_FACTOR = 2;
+        this.resolutionFactor = 1;
+        this.canvasScaleFactor = 1; // Resolution: Greater or equal to 1
+        this.imageScaleFactor = 1; // Resolution: Lesser or equal to 1
 
         this.croquis = null;
         this.croquisDOMElement = null;
@@ -119,6 +125,11 @@ Wick.Tools.Brush = class extends Wick.Tool {
             this.croquisDOMElement.style.height = '100%';
             this.croquisDOMElement.style.display = 'block';
             this.croquisDOMElement.style.pointerEvents = 'none';
+
+            this.croquisDOMElement.querySelectorAll('canvas').forEach(canvasElement => {
+                canvasElement.style.width = '100%';
+                canvasElement.style.height = '100%';
+            });
         }
 
         this._isInProgress = false;
@@ -178,12 +189,26 @@ Wick.Tools.Brush = class extends Wick.Tool {
         clearTimeout(this._croquisStartTimeout);
         this._isInProgress = true;
 
+        var smoothnessFactor = Wick.Tools.BrushUtils.getSmoothnessFromResolution(this.getSetting('brushResolution'));
+        this.resolutionFactor = this.TARGET_BRUSH_SIZE/this._getRealBrushSize() * smoothnessFactor;
+        this.resolutionFactor = Math.min(Math.max(this.resolutionFactor, smoothnessFactor), this.MAX_RESOLUTION_FACTOR);
+        this.canvasScaleFactor = (this.resolutionFactor > 1) ? this.resolutionFactor : 1;
+        this.imageScaleFactor = (this.resolutionFactor < 1) ? this.resolutionFactor : 1;
         this._updateCanvasAttributes();
 
         // Update croquis params
-        this.croquisBrush.setSize(this._getRealBrushSize());
+        this.croquisBrush.setSize(this._getRealBrushSize() * this.canvasScaleFactor);
         this.croquisBrush.setColor(this.getSetting('fillColor').hex);
-        this.croquisBrush.setSpacing(this.BRUSH_POINT_SPACING);
+        this.croquisBrush.setSpacing(this.getSetting('brushSpacing'));
+        var brushShape = this.getSetting('brushShape');
+        this.croquisBrush.setImage(this._brushTipCroquisDrawFunction(brushShape));
+        var rotationMode = this.getSetting('brushRotationMode');
+        this.croquisBrush.setRotateToDirection(rotationMode === 'path');
+        this.croquisBrush.setRandomAngle(rotationMode === 'random');
+        this.croquisBrush.setAngle(rotationMode === 'random' ? 0 : this.getSetting('brushRotationOffset'));
+        var scatterAmount = this.getSetting('brushScatterAmount') * this.BRUSH_SCATTER_FACTOR;
+        this.croquisBrush.setNormalSpread(scatterAmount * 2);
+        this.croquisBrush.setTangentSpread(scatterAmount * 2);
         this.croquis.setToolStabilizeLevel(this.BRUSH_STABILIZER_LEVEL);
         this.croquis.setToolStabilizeWeight((this.getSetting('brushStabilizerWeight') / 100.0) + 0.3);
         this.croquis.setToolStabilizeInterval(1);
@@ -349,17 +374,58 @@ Wick.Tools.Brush = class extends Wick.Tool {
         this._potraceCroquisCanvas(this._lastMousePoint);
     }
 
-    /* Generate a new circle cursor based on the brush size. */
-    _regenCursor () {
-        var size = (this._getRealBrushSize());
+    /* Generate a cursor that matches the active brush shape. */
+    _regenCursor (delta) {
+        var size = this._getRealBrushSize();
         var color = this.getSetting('fillColor').hex;
-        this.cachedCursor = this.createDynamicCursor(color, size, this.getSetting('pressureEnabled'));
+        var transparent = this.getSetting('pressureEnabled');
+        var shape = this.getSetting('brushShape') || 'circle';
+
+        const rotationMode = this.getSetting('brushRotationMode');
+        var rotation = rotationMode === 'random' ? 0 : this.getSetting('brushRotationOffset');
+        this.cachedCursor = this._createShapedCursor(color, size, transparent, shape, rotation);
         this.setCursor(this.cachedCursor);
+    }
+
+    _createShapedCursor (color, size, transparent, shape, rotation) {
+        // Use same coordinate system as _buildBrushTipCanvas
+        var canvasSize = Math.max(Math.round(size) + 4, 10);
+        var shapeSize = canvasSize;
+        canvasSize *= Math.SQRT2 * Math.sin(((rotation % 90 + 90) % 90 + 45) * Math.PI / 180);
+        var canvas = document.createElement('canvas');
+        canvas.width = canvasSize; canvas.height = canvasSize;
+        var ctx = canvas.getContext('2d');
+        var fillColor = color + '88';
+        var strokeColor = invert(color);
+
+        ctx.save();
+        ctx.translate(canvasSize / 2, canvasSize / 2);
+        ctx.rotate(rotation * Math.PI / 180);
+        Wick.Tools.BrushUtils.drawBrushShape(ctx, shapeSize - 4, shape, (fill, stroke, pathScale) => {
+            if (transparent) {
+                ctx.strokeStyle = '#000000';
+                ctx.lineWidth = 1.5 / pathScale;
+                stroke();
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 0.75 / pathScale;
+                stroke();
+            } else {
+                ctx.fillStyle = fillColor;
+                fill();
+                ctx.strokeStyle = strokeColor;
+                ctx.lineWidth = 1.5 / pathScale;
+                stroke();
+            }
+        }, { fallback: 'circle' });
+        ctx.restore();
+        
+        var hotspot = Math.round(canvasSize / 2);
+        return 'url(' + canvas.toDataURL() + ') ' + hotspot + ' ' + hotspot + ', default';
     }
 
     /* Get the actual pixel size of the brush to send to Croquis. */
     _getRealBrushSize () {
-        var size = this.getSetting('brushSize') + 1;
+        var size = this.getSetting('brushSize');
         if(!this.getSetting('relativeBrushSize')) {
             size *= this.paper.view.zoom;
         }
@@ -378,12 +444,21 @@ Wick.Tools.Brush = class extends Wick.Tool {
             this.paper.view._element.parentElement.appendChild(this.croquisDOMElement);
         }
 
-        // use the CSS pixels size (viewSize) rather than trying to predict with device pixels (element.width) — they change when browser zoom ≠ 100% -H.A.
-        var targetW = Math.round(this.paper.view.viewSize.width);
-        var targetH = Math.round(this.paper.view.viewSize.height);
+        // Scale the croquis canvas up by canvasScaleFactor so that brush coordinates map to
+        // the correct CSS position on screen
+        // the CSS display stays at 100:100% so the larger canvas is downsampled visually muhehe -H.A.
+        var targetW = Math.round(this.paper.view.viewSize.width * this.canvasScaleFactor);
+        var targetH = Math.round(this.paper.view.viewSize.height * this.canvasScaleFactor);
         if(this.croquis.getCanvasWidth() !== targetW || this.croquis.getCanvasHeight() !== targetH) {
             this.croquis.setCanvasSize(targetW, targetH);
+            // setCanvasSize may recreate canvas elements — re-apply CSS so display stays at viewport size
+            this.croquisDOMElement.querySelectorAll('canvas').forEach(canvasElement => {
+                canvasElement.style.width = '100%';
+                canvasElement.style.height = '100%';
+            });
         }
+        this.croquisDOMElement.style.width = '100%';
+        this.croquisDOMElement.style.height = '100%';
 
         // Fake brush opacity in croquis by changing the opacity of the croquis canvas
         this.croquisDOMElement.style.opacity = this.getSetting('fillColor').a;
@@ -392,7 +467,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
     /* Convert a point in Croquis' canvas space to paper.js's canvas space. */
     _croquisToPaperPoint (croquisPoint) {
         var paperPoint = this.paper.view.projectToView(croquisPoint.x, croquisPoint.y);
-        return paperPoint;
+        return paperPoint.multiply(this.canvasScaleFactor);
     }
 
     /* Used for calculating the crop amount for potrace. */
@@ -414,8 +489,14 @@ Wick.Tools.Brush = class extends Wick.Tool {
     _calculateStrokeBounds (point) {
         // Forward mouse event to croquis canvas
         this._updateStrokeBounds(point);
-        // This prevents cropping out edges of the brush stroke
-        this.strokeBounds = this.strokeBounds.expand(this._getRealBrushSize());
+        // This prevents cropping out edges of the brush stroke.
+        // When scatter is enabled, stamps are displaced by up to
+        // scatterAmount * 1.4 * brushSize * canvasScaleFactor pixels beyond
+        // the raw mouse path, so we expand by that extra amount too.
+        var expand = this._getRealBrushSize();
+        var scatterAmount = this.getSetting('brushScatterAmount');
+        expand += scatterAmount * this.BRUSH_SCATTER_FACTOR * this._getRealBrushSize() * this.canvasScaleFactor;
+        this.strokeBounds = this.strokeBounds.expand(expand);
     }
 
     /* Create a paper.js path by potracing the croquis canvas, and add the resulting path to the project. */
@@ -459,8 +540,8 @@ Wick.Tools.Brush = class extends Wick.Tool {
             // (and crop out empty space using strokeBounds - this massively speeds up potrace)
             var croppedCanvas = document.createElement("canvas");
             var croppedCanvasCtx = croppedCanvas.getContext("2d");
-            croppedCanvas.width = strokeBounds.width;
-            croppedCanvas.height = strokeBounds.height;
+            croppedCanvas.width = strokeBounds.width * this.imageScaleFactor;
+            croppedCanvas.height = strokeBounds.height * this.imageScaleFactor;
             if(strokeBounds.x < 0) strokeBounds.x = 0;
             if(strokeBounds.y < 0) strokeBounds.y = 0;
             croppedCanvasCtx.drawImage(
@@ -470,7 +551,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
               0, 0, croppedCanvas.width, croppedCanvas.height);
 
             // Run potrace and add the resulting path to the project
-            var svg = potrace.fromImage(croppedCanvas).toSVG(1/this.POTRACE_RESOLUTION/this.paper.view.zoom);
+            var svg = potrace.fromImage(croppedCanvas).toSVG(1/this.paper.view.zoom);
             var potracePath = this.paper.project.importSVG(svg);
 
             potracePath.fillColor = this.getSetting('fillColor').rgba;
@@ -478,6 +559,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
             potracePath.position.y += this.paper.view.bounds.y;
             potracePath.position.x += strokeBounds.x / this.paper.view.zoom;
             potracePath.position.y += strokeBounds.y / this.paper.view.zoom;
+            potracePath.scale(1 / this.resolutionFactor, this.paper.view.bounds.topLeft);
             potracePath.remove();
             potracePath.closed = true;
             potracePath.children[0].closed = true;
@@ -514,6 +596,9 @@ Wick.Tools.Brush = class extends Wick.Tool {
         if(mode === 'none') {
             return path;
         }
+        if(mode === 'merge') {
+            return this._applyMergeBrushMode(path, layer);
+        }
 
         var booleanOpName = {
             'inside': 'intersect',
@@ -548,5 +633,54 @@ Wick.Tools.Brush = class extends Wick.Tool {
         result = result[booleanOpName](mask);
         result.remove();
         return result;
+    }
+
+    _applyMergeBrushMode (path, layer) {
+        function colorsAreEqual(color1, color2) {
+            // Compare CSS strings to avoid floating point differences
+            if (color1 === null || color2 === null) return color1 === color2;
+            else return color1.toCSS() === color2.toCSS();
+        }
+        let mergedPath = path.clone({ insert: false });
+
+        // Merge paths from the top down until a different style is encountered
+        for (let i = layer.children.length - 1; i >= 0; i--) {
+            const otherPath = layer.children[i];
+            if (
+                ((otherPath.className !== "Path") && (otherPath.className !== "CompoundPath")) ||
+                !colorsAreEqual(mergedPath.fillColor, otherPath.fillColor) ||
+                !colorsAreEqual(mergedPath.strokeColor, otherPath.strokeColor) ||
+                mergedPath.strokeWidth !== otherPath.strokeWidth ||
+                !mergedPath.intersects(otherPath)
+            ) {
+                // Object has different fill or stroke style or doesn't intersect
+                break;
+            }
+            mergedPath = mergedPath.unite(otherPath);
+            mergedPath.remove();
+
+            // Since we're merging the two paths, remove otherPath
+            if (otherPath.data.wickUUID) {
+                const otherWickPath = this.project.getObjectByUUID(otherPath.data.wickUUID);
+                if (otherWickPath) otherWickPath.remove();
+            }
+            otherPath.remove();
+        }
+        return mergedPath;
+    }
+
+    /**
+     * Returns a function that Croquis uses to draw the brush tip.
+     */
+    _brushTipCroquisDrawFunction (shape) {
+        return (ctx, width) => {
+            // Croquis coordinates are [0, width], drawBrushShapes is [-width/2, width/2]
+            ctx.save();
+            ctx.translate(width/2, width/2);
+            Wick.Tools.BrushUtils.drawBrushShape(ctx, width, shape, fill => {
+                fill();
+            }, { fallback: 'circle' });
+            ctx.restore();
+        }
     }
 }

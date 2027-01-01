@@ -110,7 +110,11 @@ export default function initializeDefaultFileHandlers() {
         input.accept = isAndroid ? '*/*' : args.accept;
       args.multiple && (input.multiple = "multiple");
       document.body.appendChild(input);
-      input.addEventListener('change', onChange);
+      input.addEventListener('change', (e) => {
+        onChange(e);
+        // Reset so the same file can be re-imported
+        if (args.resetInput) input.value = '';
+      });
 
       function clickInput() {
         input.click();
