@@ -1,5 +1,5 @@
 /*Wick Engine https://github.com/Wicklets/wick-engine*/
-var WICK_ENGINE_BUILD_VERSION = "2027.1.1.12.0.3";
+var WICK_ENGINE_BUILD_VERSION = "2027.1.1.13.11.21";
 /*!
  * Paper.js v0.12.4 - The Swiss Army Knife of Vector Graphics Scripting.
  * http://paperjs.org/
@@ -46948,6 +46948,10 @@ Wick.ToolSettings = class {
       name: 'forwardOnionSkinTint',
       default: new Wick.Color('rgba(0, 0, 255, .5)')
     }, {
+      type: "boolean",
+      name: 'audioScrubbingEnabled',
+      default: true
+    }, {
       type: "choice",
       name: 'brushMode',
       default: 'none',
@@ -49943,6 +49947,7 @@ Wick.Project = class extends Wick.Base {
     this._isMouseDown = false;
     this._internalErrorMessages = [];
     this.soundsPlayed = []; // List of all sounds that have been played during this play through of the project.
+    this.audioScrubSounds = []; // List of all sounds currently being played by audio scrubbing.
 
     this._mouseTargets = [];
     this._keysDown = [];
@@ -51249,6 +51254,79 @@ Wick.Project = class extends Wick.Base {
   get muted() {
     return this._muted;
   }
+  playAudioScrubSounds() {
+    // don't play scrub sounds if project is running or scrubbing is disabled
+    if (this.playing || !this.toolSettings.getSetting('audioScrubbingEnabled')) {
+      this.stopAudioScrubSounds();
+      return;
+    }
+    const FADE_MS = 17;
+    const SCRUB_MS = Math.max(1000 / this.project.framerate, 33);
+
+    // fade out all past scrub sounds that aren't already fading out
+    // slice to use shallow copy and allow deleting items
+    this.audioScrubSounds.slice().forEach(soundObj => {
+      // if a stopTimeoutID isn't set, the fade-out hasn't started yet
+      if (soundObj.stopTimeoutID === null) {
+        // fade out early
+        clearTimeout(soundObj.fadeOutTimeoutID);
+        soundObj.fadeOut();
+      }
+    });
+
+    // create/play new scrub sounds at this location
+    this.activeTimeline.layers.forEach(layer => {
+      const frame = layer.activeFrame;
+      if (!frame || !frame.sound) return;
+      const soundAsset = frame.sound;
+      const options = {
+        seekMS: frame.playheadSoundOffsetMS + frame.soundStart - FADE_MS / 2,
+        volume: frame.soundVolume,
+        loop: frame.soundLoop
+      };
+      const soundID = soundAsset.play(options);
+      if (soundID === undefined) return;
+      soundAsset._howl.fade(0, options.volume, FADE_MS, soundID);
+      const soundObj = {
+        project: this,
+        soundAsset,
+        soundID,
+        fadeOutTimeoutID: null,
+        stopTimeoutID: null,
+        fadeOut() {
+          if (this.stopTimeoutID !== null) return;
+          clearTimeout(this.fadeOutTimeoutID);
+          this.fadeOutTimeoutID = null;
+          // fade from current volume to zero, in case fade-out occurs during fade-in
+          const currentVolume = soundAsset._howl.volume(this.soundID);
+          soundAsset._howl.fade(currentVolume, 0, FADE_MS, this.soundID);
+          // stop/remove sound when done
+          this.stopTimeoutID = setTimeout(() => {
+            this.project._stopAudioScrubSound(this);
+          }, FADE_MS);
+        }
+      };
+
+      // schedule fade out
+      soundObj.fadeOutTimeoutID = setTimeout(() => {
+        soundObj.fadeOut();
+      }, SCRUB_MS);
+      // add to all scrub sounds
+      this.audioScrubSounds.push(soundObj);
+    });
+  }
+  _stopAudioScrubSound(soundObj) {
+    const index = this.audioScrubSounds.indexOf(soundObj);
+    if (index === -1) return;
+    clearTimeout(soundObj.fadeOutTimeoutID);
+    clearTimeout(soundObj.stopTimeoutID);
+    soundObj.soundAsset.stop(soundObj.soundID);
+    this.audioScrubSounds.splice(index, 1);
+  }
+  stopAudioScrubSounds() {
+    // slice to use shallow copy and allow deleting items
+    this.audioScrubSounds.slice().forEach(soundObj => this._stopAudioScrubSound(soundObj));
+  }
 
   /**
    * Should the project render black bars around the canvas area?
@@ -51373,6 +51451,7 @@ Wick.Project = class extends Wick.Base {
     window._scriptOnErrorCallback = args.onError;
     this._playing = true;
     this.view.paper.view.autoUpdate = false;
+    this.stopAudioScrubSounds();
     this.orderDynamicFrames();
     if (this._tickIntervalID) {
       this.stop();
@@ -60487,20 +60566,14 @@ Wick.Tools.FillBucket = class extends Wick.Tool {
           this._pendingFill = false;
           if (path) {
             path.fillColor = this.getSetting('fillColor').rgba;
-            path.strokeWidth = 1;
-            path.strokeColor = this.getSetting('fillColor').rgba;
-            path.name = null;
-            console.log(path);
-
-            // Insert where you had it before
             if (e.item) {
+              // used fill bucket on top of an object
               path.insertAbove(e.item);
             } else {
+              // used fill bucket in empty space: can safely place behind everything
               this.paper.project.activeLayer.addChild(path);
+              this.paper.OrderingUtils.sendToBack([path]);
             }
-
-            // Now add to project/history & fire event
-            this.addPathToProject(path);
             this.fireEvent({
               eventName: 'canvasModified',
               actionName: 'fillbucket'
@@ -66714,7 +66787,9 @@ Wick.GUIElement.Frame = class extends Wick.GUIElement {
   onMouseDown(e, toggleFrame = false) {
     this._clickedEdge = this._mouseOverFrameEdge();
     var playheadPosition = this.model.start + Math.floor(this.localMouse.x / this.gridCellWidth);
+    var prevPlayheadPosition = this.model.project.activeTimeline.playheadPosition;
     this.model.project.activeTimeline.playheadPosition = playheadPosition;
+    if (playheadPosition !== prevPlayheadPosition) this.model.project.playAudioScrubSounds();
     const selection = this.model.project.selection;
     if (this.model.isSelected) {
       if (e.shiftKey || toggleFrame) {
@@ -67217,7 +67292,9 @@ Wick.GUIElement.FramesContainer = class extends Wick.GUIElement {
     // Move the playhead when the selection box is dragged.
     var newPlayhead = this.addFrameCol + 1;
     if (this.model.playheadPosition !== newPlayhead) {
+      var prevPlayhead = this.model.playheadPosition;
       this.model.playheadPosition = newPlayhead;
+      if (newPlayhead !== prevPlayhead) this.model.project.playAudioScrubSounds();
       this.projectWasSoftModified();
     }
   }
@@ -67245,7 +67322,9 @@ Wick.GUIElement.FramesContainer = class extends Wick.GUIElement {
       newFrame.parentLayer.activate();
 
       // Move the playhead onto the new frame
+      var prevPlayheadPosition = this.model.project.activeTimeline.playheadPosition;
       this.model.project.activeTimeline.playheadPosition = playheadPosition;
+      if (playheadPosition !== prevPlayheadPosition) this.model.project.playAudioScrubSounds();
       this.projectWasModified();
     } else {
       // Nothing was clicked - clear the selection
@@ -67749,8 +67828,10 @@ Wick.GUIElement.NumberLine = class extends Wick.GUIElement {
   /* Helper function for dragging the playhead around */
   _movePlayhead() {
     var timeline = this.project.model.activeTimeline;
+    const playheadMoved = timeline.playheadPosition !== Math.max(this.mousePlayheadPosition, 1);
     if (timeline.playheadPosition !== this.mousePlayheadPosition) {
       timeline.playheadPosition = this.mousePlayheadPosition;
+      if (playheadMoved) this.project.model.playAudioScrubSounds();
       this.projectWasSoftModified();
     }
   }
