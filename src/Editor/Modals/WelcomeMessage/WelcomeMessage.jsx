@@ -38,7 +38,7 @@ class WelcomeModal extends Component {
             "New Brush Tool",
             "New Mobile Layout",
             "Audio Scrubbing",
-            "Improved touch controls",
+            "Improved Touch Controls",
             "Other Minor Fixes"
         ]
 
