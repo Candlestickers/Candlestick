@@ -397,10 +397,8 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
 
         // Update mouse targets
         if(e.buttons === 0) {
-            // Mouse moved - find new hover targets
-            this._mouseHoverTargets = this._drawnElements.filter(elem => {
-                return elem.model.project && elem.mouseInBounds(this._mouse);
-            });
+            // Mouse moved
+            this._findNewHoverTargets();
 
             // Update cursor
             var top = this._getTopMouseTarget();
@@ -427,6 +425,9 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
         this.closePopupMenu();
         this.canvasClicked = true;
         this._clickXY = {x: e.clientX, y: e.clientY};
+
+        // Update the mouse targets when clicking, fixes being able to select deleted layers
+        this._findNewHoverTargets();
 
         if(this._mouseHoverTargets.length === 0) {
             // Clicked nothing - clear the selection
@@ -495,6 +496,12 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
             this.scrollY -= dy;
             this.draw();
         }
+    }
+
+    _findNewHoverTargets () {
+        this._mouseHoverTargets = this._drawnElements.filter(elem => {
+            return elem.model.project && elem.mouseInBounds(this._mouse);
+        });
     }
 
     _getTopMouseTarget () {
