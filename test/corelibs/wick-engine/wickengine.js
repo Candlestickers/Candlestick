@@ -1,5 +1,5 @@
 /*Wick Engine https://github.com/Wicklets/wick-engine*/
-var WICK_ENGINE_BUILD_VERSION = "2026.12.25.13.52.4";
+var WICK_ENGINE_BUILD_VERSION = "2027.1.1.12.0.3";
 /*!
  * Paper.js v0.12.4 - The Swiss Army Knife of Vector Graphics Scripting.
  * http://paperjs.org/
@@ -48036,6 +48036,14 @@ Wick.AutoSave = class {
   static get AUTOSAVE_DATA_PREFIX() {
     return 'autosave_';
   }
+  static get MAX_RECENT_PROJECTS() {
+    return 10;
+  }
+
+  // Keep versioned recovery data independent of the legacy Delete action.
+  static get VERSIONS_PREFIX() {
+    return 'autosaveVersions_';
+  }
 
   /**
    * Saves a given project to localforage.
@@ -48045,25 +48053,40 @@ Wick.AutoSave = class {
     if (Wick.AutoSave.ENABLE_PERF_TIMERS) console.time('serialize step');
     var autosaveData = this.generateAutosaveData(project);
     if (Wick.AutoSave.ENABLE_PERF_TIMERS) console.timeEnd('serialize step');
-    if (Wick.AutoSave.ENABLE_PERF_TIMERS) console.time('localforage step');
-    this.addAutosaveToList(autosaveData, () => {
-      this.writeAutosaveData(autosaveData, () => {
-        if (Wick.AutoSave.ENABLE_PERF_TIMERS) console.timeEnd('localforage step');
-        callback();
-      });
+
+    // Serialize overlapping saves so they don't both rotate the same revision.
+    const write = this._pendingSave.then(async () => {
+      await this.writeAutosaveData(autosaveData);
+      await this.addAutosaveToList(autosaveData);
     });
+    this._pendingSave = write.catch(error => console.error('Autosave failed', error));
+    return callback ? write.then(() => callback(), error => callback(error)) : write;
   }
 
   /**
    * Loads a given project from localforage.
    * @param {string} uuid - the UUID of the project to load from the AutoSave system.
    * @param {function} callback
+   * @param {boolean} previous - explicitly recover the older snapshot.
    */
-  static load(uuid, callback) {
-    this.readAutosaveData(uuid, autosaveData => {
-      this.generateProjectFromAutosaveData(autosaveData, project => {
-        callback(project);
-      });
+  static load(uuid, callback, previous = false) {
+    return this.readVersions(uuid).then(({
+      latest,
+      backup
+    }) => {
+      const data = previous ? backup : latest || backup;
+      if (!data) throw new Error('Autosave unavailable for project: ' + uuid);
+      try {
+        this.generateProjectFromAutosaveData(data, callback);
+      } catch (error) {
+        if (!backup || data === backup) throw error;
+        // On the next save, keep the version we could actually open.
+        this._failedRevisions.set(uuid, latest.lastModified);
+        this.generateProjectFromAutosaveData(backup, callback);
+      }
+    }).catch(error => {
+      console.error('Could not restore autosave', error);
+      callback(null);
     });
   }
 
@@ -48124,19 +48147,17 @@ Wick.AutoSave = class {
   }
 
   /**
-   * Adds autosaved project data to the list of autosaved projects.
-   * @param {Object} projectData -
+   * Move this project to the front only after its snapshots have been stored
    */
-  static addAutosaveToList(autosaveData, callback) {
-    this.getAutosavesList(list => {
-      list.push({
-        uuid: autosaveData.projectData.uuid,
-        lastModified: autosaveData.lastModified
-      });
-      this.updateAutosavesList(list, () => {
-        callback();
-      });
+  static async addAutosaveToList(autosaveData, callback) {
+    const uuid = autosaveData.projectData.uuid;
+    const list = await this.getAutosavesList();
+    const recent = list.filter(item => item.uuid !== uuid);
+    recent.unshift({
+      uuid,
+      lastModified: autosaveData.lastModified
     });
+    await this.updateAutosavesList(recent.slice(0, this.MAX_RECENT_PROJECTS), callback);
   }
 
   /**
@@ -48158,16 +48179,18 @@ Wick.AutoSave = class {
    * Get the list of autosaved projects currently in the AutoSave system.
    * @param {function} callback - function to be passed object containing all autosaved projects.
    */
-  static getAutosavesList(callback) {
-    localforage.getItem(this.AUTOSAVES_LIST_KEY).then(result => {
-      var projectList = result || [];
-
-      // Sort by lastModified
-      projectList.sort((a, b) => {
-        return b.lastModified - a.lastModified;
-      });
-      callback(projectList);
-    });
+  static async getAutosavesList(callback) {
+    const list = (await localforage.getItem(this.AUTOSAVES_LIST_KEY)) || [];
+    // Old lists may reference the same project many times. Keep its newest entry.
+    list.sort((a, b) => b.lastModified - a.lastModified);
+    const recent = new Map();
+    for (const entry of list) {
+      if (!recent.has(entry.uuid)) recent.set(entry.uuid, entry);
+      if (recent.size === this.MAX_RECENT_PROJECTS) break;
+    }
+    const projects = Array.from(recent.values());
+    if (callback) callback(projects);
+    return projects;
   }
 
   /**
@@ -48175,33 +48198,50 @@ Wick.AutoSave = class {
    * @param {Object} autosaveList - the list of projects
    * @param {function} callback - called when saving is finished
    */
-  static updateAutosavesList(autosaveList, callback) {
-    localforage.setItem(this.AUTOSAVES_LIST_KEY, autosaveList).then(result => {
-      callback();
-    });
+  static async updateAutosavesList(autosaveList, callback) {
+    await localforage.setItem(this.AUTOSAVES_LIST_KEY, autosaveList);
+    if (callback) callback();
   }
 
   /**
    * Save project data into the autosave system.
    * @param {Object} autosaveData - Autosave data of a project, use generateAutosaveData to create this object
    */
-  static writeAutosaveData(autosaveData, callback) {
-    localforage.setItem(this.AUTOSAVE_DATA_PREFIX + autosaveData.projectData.uuid, autosaveData).then(() => {
-      callback();
+  static async writeAutosaveData(autosaveData, callback) {
+    const uuid = autosaveData.projectData.uuid;
+    const {
+      latest,
+      backup
+    } = await this.readVersions(uuid);
+    // A single storage write replaces the pair or leaves both versions intact.
+    const failed = latest && this._failedRevisions.has(uuid) && this._failedRevisions.get(uuid) === latest.lastModified;
+    await localforage.setItem(this.VERSIONS_PREFIX + uuid, {
+      latest: autosaveData,
+      backup: failed ? backup : latest || backup
     });
+    this._failedRevisions.delete(uuid);
+    if (callback) callback();
+  }
+  static async readVersions(uuid) {
+    const versions = await localforage.getItem(this.VERSIONS_PREFIX + uuid);
+    if (versions) return versions;
+    // Existing installations have a single snapshot per UUID.
+    const latest = await localforage.getItem(this.AUTOSAVE_DATA_PREFIX + uuid);
+    return {
+      latest,
+      backup: null
+    };
   }
 
   /**
    * Load project data from the autosave system.
    * @param {string} uuid - the UUID of the project to load
    */
-  static readAutosaveData(uuid, callback) {
-    localforage.getItem(this.AUTOSAVE_DATA_PREFIX + uuid).then(result => {
-      if (!result) {
-        console.error('Could not load autosaveData for project: ' + uuid);
-      }
-      callback(result);
-    });
+  static readAutosaveData(uuid, callback, previous = false) {
+    this.readVersions(uuid).then(({
+      latest,
+      backup
+    }) => callback(previous ? backup : latest));
   }
 
   /**
@@ -48215,6 +48255,8 @@ Wick.AutoSave = class {
   }
 };
 Wick.AutoSave.ENABLE_PERF_TIMERS = false;
+Wick.AutoSave._pendingSave = Promise.resolve();
+Wick.AutoSave._failedRevisions = new Map();
 /*
  * Copyright 2019 WICKLETS LLC
  *
@@ -50075,6 +50117,20 @@ Wick.Project = class extends Wick.Base {
   }
   get classname() {
     return 'Project';
+  }
+
+  // Tool changes alone shouldn't make a new project appear in recovery.
+  get isBlank() {
+    const blank = Wick._originals.Project;
+    if (this.name !== blank.name || this.width !== blank.width || this.height !== blank.height || this.framerate !== blank.framerate || this.backgroundColor.rgba !== blank.backgroundColor.rgba || this.getChildren().some(child => child instanceof Wick.Asset)) return false;
+    const root = this.root;
+    const layers = root.timeline.layers;
+    if (root.hasContentfulScripts || root.identifier !== blank.root.identifier || layers.length !== 1) return false;
+    const layer = layers[0];
+    const frames = layer.frames;
+    if (layer.name !== blank.root.timeline.layers[0].name || layer.locked || layer.hidden || layer.opacity !== 1 || frames.length !== 1) return false;
+    const frame = frames[0];
+    return frame.start === 1 && frame.end === 1 && !frame.identifier && !frame.name && !frame.sound && !frame.hasContentfulScripts && frame.getChildren().length === 0;
   }
 
   /**
@@ -52960,7 +53016,7 @@ Wick.Timeline = class extends Wick.Base {
     this._playheadPosition = 1;
     this._activeLayerIndex = 0;
     this._playing = true;
-    this._fillGapsMethod = localStorage.getItem('wickEditorFillGapsMethod') || "auto_extend";
+    this._fillGapsMethod = localStorage.getItem('wickEditorFillGapsMethod') || Wick.Timeline.DEFAULT_FILL_GAPS_METHOD;
     this._frameForced = false;
   }
   _serialize(args) {
@@ -53411,7 +53467,100 @@ Wick.Timeline = class extends Wick.Base {
       }));
     });
   }
+
+  // Plan the entire step before editing so no layer can move past frame one
+  planFrameStep(frames, {
+    move = 0,
+    resize = 0,
+    length
+  }) {
+    const direction = move < 0 ? -1 : 1;
+    const selected = new Set(frames);
+    const layers = new Set(frames.map(frame => frame.parentLayer));
+    const changes = [];
+    for (const layer of layers) {
+      if (!layer || layer.locked || layer.parentTimeline !== this) return null;
+      const ordered = layer.frames.sort((a, b) => direction * (a.start - b.start));
+      let edge = direction > 0 ? 0 : Infinity;
+      for (const frame of ordered) {
+        let {
+          start,
+          end
+        } = frame;
+        if (selected.has(frame)) {
+          start += move;
+          end = start + (length ?? Math.max(1, frame.length + resize)) - 1;
+        }
+
+        // Use blank space first, then push occupied frames without shortening them
+        const overlap = direction > 0 ? edge - start + 1 : end - edge + 1;
+        if (overlap > 0) {
+          const blank = !selected.has(frame) && !frame.identifier && !frame.name && !frame.sound && !frame.hasContentfulScripts && !frame.getChildren().length;
+          if (!blank || direction > 0) start += direction * overlap;
+          if (!blank || direction < 0) end += direction * overlap;
+        }
+        if (end >= start) {
+          if (start < 1) return null;
+          edge = direction > 0 ? end : start;
+        }
+        if (start !== frame.start || end !== frame.end) changes.push({
+          frame,
+          start,
+          end
+        });
+      }
+    }
+    return {
+      layers,
+      changes
+    };
+  }
+  stepSelectedFrames(edit) {
+    const frames = this.project.selection.getSelectedObjects('Frame');
+    const step = this.planFrameStep(frames, edit);
+    if (!step || !step.changes.length) return false;
+    const active = this.activeFrame;
+    let playhead = this.playheadPosition;
+    for (const {
+      frame,
+      start,
+      end
+    } of step.changes) {
+      if (end < start) {
+        frame.parentLayer.removeChild(frame);
+        continue;
+      }
+      if (frame === active) {
+        playhead = Math.min(end, start + playhead - frame.start);
+      }
+      frame.start = start;
+      frame.end = end;
+    }
+    step.layers.forEach(layer => this._fillMovedFrameGaps(layer));
+    this.playheadPosition = playhead;
+    return true;
+  }
+
+  // Fill each edited layer once, without rescanning the timeline for every new blank
+  _fillMovedFrameGaps(layer) {
+    let previous = null;
+    for (const frame of layer.frames.sort((a, b) => a.start - b.start)) {
+      const start = previous ? previous.end + 1 : 1;
+      if (start < frame.start) {
+        if (this.fillGapsMethod === 'auto_extend' && previous && !previous.isSelected) {
+          previous.end = frame.start - 1;
+        } else {
+          layer.addChild(new Wick.Frame({
+            start,
+            end: frame.start - 1
+          }));
+        }
+      }
+      previous = frame;
+    }
+  }
 };
+Wick.Timeline.DEFAULT_FILL_GAPS_METHOD = 'auto_extend';
 /*
  * Copyright 2020 WICKLETS LLC
  *
@@ -59023,6 +59172,7 @@ Wick.Tools.Brush = class extends Wick.Tool {
     try {
       this._updateLastMouseState(point, this.pressure);
       this.croquis.down(point.x, point.y, this.pressure);
+      this.croquis.setPaintingOpacity(1);
     } catch (e) {
       this.handleBrushError(e);
       return;
@@ -59133,13 +59283,12 @@ Wick.Tools.Brush = class extends Wick.Tool {
     // make sure we never commit anything from this aborted stroke
     this._suppressCommit = true;
 
-    // close the stroke in croquis so it releases internal state
+    // Croquis finishes stabilized strokes asynchronously. Hide the preview
+    // and let it finish transparently so it can't redraw a canceled stroke.
+    this.croquis.setPaintingOpacity(0);
     try {
       this.croquis.up(this._lastMousePoint.x, this._lastMousePoint.y, this._lastMousePressure);
     } catch (_) {}
-
-    // nuke any raster the abort might have left behind — do it now, not later
-    this.croquis.clearLayer();
 
     // ensure stale crop bounds don't leak into the next potrace
     this._resetStrokeBounds(this._lastMousePoint);
@@ -59418,20 +59567,12 @@ Wick.Tools.Brush = class extends Wick.Tool {
     let mergedPath = path.clone({
       insert: false
     });
-    let strokeColor = undefined;
 
     // Merge paths from the top down until a different style is encountered
     for (let i = layer.children.length - 1; i >= 0; i--) {
       const otherPath = layer.children[i];
-      if (otherPath.className !== "Path" && otherPath.className !== "CompoundPath" || !colorsAreEqual(mergedPath.fillColor, otherPath.fillColor) || !mergedPath.intersects(otherPath)) {
-        break;
-      } else if (strokeColor === undefined) {
-        // Brush strokes don't have stroke colors, so use the style of the first path it encounters
-        strokeColor = otherPath.strokeColor;
-        mergedPath.strokeColor = strokeColor;
-        mergedPath.strokeWidth = otherPath.strokeWidth;
-      } else if (!colorsAreEqual(strokeColor, otherPath.strokeColor) || mergedPath.strokeWidth !== otherPath.strokeWidth) {
-        // Object has different stroke style
+      if (otherPath.className !== "Path" && otherPath.className !== "CompoundPath" || !colorsAreEqual(mergedPath.fillColor, otherPath.fillColor) || !colorsAreEqual(mergedPath.strokeColor, otherPath.strokeColor) || mergedPath.strokeWidth !== otherPath.strokeWidth || !mergedPath.intersects(otherPath)) {
+        // Object has different fill or stroke style or doesn't intersect
         break;
       }
       mergedPath = mergedPath.unite(otherPath);
@@ -61490,6 +61631,7 @@ Wick.Tools.Text = class extends Wick.Tool {
     this.name = 'text';
     this.hoveredOverText = null;
     this.editingText = null;
+    this._pendingTap = null;
   }
   get doubleClickEnabled() {
     return false;
@@ -61507,18 +61649,21 @@ Wick.Tools.Text = class extends Wick.Tool {
   }
   onActivate(e) {}
   onDeactivate(e) {
+    this.cancel();
     if (this.editingText) {
       this.finishEditingText();
     }
     this.hoveredOverText = null;
   }
+  _editableText(item) {
+    return item && item.className === 'PointText' && !item.parent.parent ? item : null;
+  }
   onMouseMove(e) {
     super.onMouseMove(e);
-    if (e.item && e.item.className === 'PointText' && !e.item.parent.parent) {
-      this.hoveredOverText = e.item;
+    this.hoveredOverText = this._editableText(e.item);
+    if (this.hoveredOverText) {
       this.setCursor('text');
     } else {
-      this.hoveredOverText = null;
       this.setCursor('url(cursors/text.png) 32 32, auto');
     }
   }
@@ -61527,20 +61672,33 @@ Wick.Tools.Text = class extends Wick.Tool {
     if (window.Wick && Wick.gesture && Wick.gesture.active) {
       return;
     }
-    let oldTargetOnClick = e.event.target.onclick;
-    const targetOnClick = targetEvent => {
-      oldTargetOnClick && oldTargetOnClick(targetEvent);
-      e.event.target.onclick = oldTargetOnClick;
-      this.editingText.focus();
-    };
     if (this.editingText) {
       this.finishEditingText();
-    } else if (this.hoveredOverText) {
-      this.editingText = this.hoveredOverText;
-      e.item.edit(this.project.view.paper);
-      e.event.target.onclick = targetOnClick;
+      return;
+    }
+
+    // A second finger can turn this touch into a gesture before release.
+    if (e.event.type === 'touchstart' || e.event.pointerType === 'touch') {
+      this._pendingTap = {
+        point: e.point,
+        text: this._editableText(e.item)
+      };
+      return;
+    }
+    this._editAt(e.point, this.hoveredOverText);
+    const target = e.event.target;
+    const oldTargetOnClick = target.onclick;
+    target.onclick = targetEvent => {
+      oldTargetOnClick && oldTargetOnClick(targetEvent);
+      target.onclick = oldTargetOnClick;
+      if (this.editingText) this.editingText.focus();
+    };
+  }
+  _editAt(point, existingText) {
+    if (existingText) {
+      this.editingText = existingText;
     } else {
-      var text = new this.paper.PointText(e.point);
+      var text = new this.paper.PointText(point);
       text.justification = 'left';
       text.fillColor = this.getSetting('fillColor').rgba;
       text.content = 'Text';
@@ -61557,17 +61715,23 @@ Wick.Tools.Text = class extends Wick.Tool {
       this.project.activeFrame.addPath(wickText);
       this.project.view.render();
       this.editingText = wickText.view.item;
-      this.editingText.edit(this.project.view.paper);
-      e.event.target.onclick = targetOnClick;
-
-      //this.fireEvent('canvasModified');
     }
+    this.editingText.edit(this.project.view.paper);
   }
-  onMouseDrag(e) {
-    if (window.Wick && Wick.gesture && Wick.gesture.active) return;
+  cancel() {
+    this._pendingTap = null;
   }
-  onMouseUp(e) {}
+  onMouseUp(e) {
+    const tap = this._pendingTap;
+    if (!tap) return;
+    this.cancel();
+    const event = e.event;
+    if (Wick.gesture.active || event.type === 'touchcancel' || event.type === 'pointercancel') return;
+    if (event.touches && (event.touches.length || event.changedTouches.length > 1)) return;
+    this._editAt(tap.point, tap.text);
+  }
   reset() {
+    this.cancel();
     this.finishEditingText();
   }
 
@@ -64363,11 +64527,16 @@ Wick.View.Project = class extends Wick.View {
     // --- end gestures ---
 
     // Connect all Wick Tools into the paper.js project
-    for (var toolName in this.model.tools) {
-      var tool = this.model.tools[toolName];
+    for (const toolName in this.model.tools) {
+      const tool = this.model.tools[toolName];
       tool.project = this.model;
       tool.on('canvasModified', (e, actionName) => {
         this.applyChanges();
+        const selection = this.model.selection;
+        if (tool.isDrawingTool && selection.numObjects) {
+          const frames = selection.getSelectedObjects('Frame');
+          if (frames.length) selection.deselectMultipleObjects(frames);
+        }
         this.fireEvent('canvasModified', e, actionName);
       });
       tool.on('canvasViewTransformed', e => {
@@ -65994,14 +66163,29 @@ Wick.GUIElement.Icons = class {
     }
     return this._icons;
   }
-  static loadIcon(name, src) {
+  static loadIcon(name, src, color) {
     var forceLoadDummyIcon = Wick.GUIElement.Icons.dummyIcon;
     if (this.icons && this.icons[name]) {
       // Icon is already loaded.
       return;
     }
-    this.icons[name] = new Image();
-    this.icons[name].src = src;
+    const icon = new Image();
+    this.icons[name] = icon;
+    if (color) {
+      // Tint once at load time and preserve the icon's transparency
+      icon.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = icon.naturalWidth;
+        canvas.height = icon.naturalHeight;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(icon, 0, 0);
+        ctx.globalCompositeOperation = 'source-in';
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        this.icons[name] = canvas;
+      };
+    }
+    icon.src = src;
   }
   static getIcon(name) {
     var icon = this.icons[name];
@@ -66101,6 +66285,13 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
         this.projectWasModified();
       }
     });
+    this.selectFramesButton = new Wick.GUIElement.ActionButton(this.model, {
+      tooltip: 'Select Multiple Frames',
+      icon: 'select_frames',
+      clickFn: () => {
+        this.project.multiSelectFrames = !this.project.multiSelectFrames;
+      }
+    });
     this.insertBlankFrameButton = new Wick.GUIElement.ActionButton(this.model, {
       tooltip: 'Add Frame',
       icon: 'cut_frame',
@@ -66155,15 +66346,17 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
     ctx.beginPath();
     ctx.rect(0, 0, Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.NUMBER_LINE_HEIGHT);
     ctx.fill();
-
-    // Bottom background
-    ctx.fillStyle = '#111';
-    ctx.beginPath();
-    ctx.rect(0, this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.SCROLLBAR_SIZE, Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.SCROLLBAR_SIZE);
-    ctx.fill();
+    if (!this.project.usingTouch || !Wick.GUIElement.IS_MOBILE) {
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.rect(0, this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.SCROLLBAR_SIZE, Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.SCROLLBAR_SIZE);
+      ctx.fill();
+    }
 
     // Only draw action buttons on bottom if we're not on mobile.
     if (!Wick.GUIElement.IS_MOBILE) {
+      const buttonY = this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.SCROLLBAR_SIZE / 2;
+
       // Gap Fill Mode button
       ctx.save();
       var method = this.project.model.activeTimeline.fillGapsMethod;
@@ -66172,29 +66365,33 @@ Wick.GUIElement.ActionButtonsContainer = class extends Wick.GUIElement {
       } else if (method === 'blank_frames') {
         this.fillGapsModeButton.icon = 'gap_fill_menu_blank_frames';
       }
-      ctx.translate(18, this.canvas.height - Wick.GUIElement.NUMBER_LINE_HEIGHT - 4);
+      ctx.translate(18, buttonY);
       this.fillGapsModeButton.draw(true);
       ctx.restore();
 
       // Frame Size button
       ctx.save();
-      ctx.translate(54, this.canvas.height - Wick.GUIElement.NUMBER_LINE_HEIGHT - 4);
+      ctx.translate(54, buttonY);
       this.gridSizeButton.draw(true);
       ctx.restore();
     }
     var tweenButtonIsActive = this.model.project.canCreateTween;
-    var deleteButtonIsActive = this.model.project.selection.getSelectedObjects('Timeline').length > 0;
     ctx.save();
     ctx.save();
     var widthOfActionButtonContainer = 90;
     var bump = 10;
     var leftOfContainer = Wick.GUIElement.LAYERS_CONTAINER_WIDTH + bump - widthOfActionButtonContainer;
     ctx.translate(leftOfContainer, 0);
-    // Delete Frame button
     ctx.save();
-    ctx.globalAlpha = deleteButtonIsActive ? 1.0 : 0.3;
     ctx.translate(0, 20);
-    this.deleteFrameButton.draw(deleteButtonIsActive);
+    if (this.project.usingTouch) {
+      this.selectFramesButton.toggled = this.project.multiSelectFrames;
+      this.selectFramesButton.draw(true);
+    } else {
+      const deleteButtonIsActive = this.model.project.selection.location === 'Timeline';
+      ctx.globalAlpha = deleteButtonIsActive ? 1.0 : 0.3;
+      this.deleteFrameButton.draw(deleteButtonIsActive);
+    }
     ctx.restore();
 
     // Insert Blank Frame Button
@@ -66514,19 +66711,24 @@ Wick.GUIElement.Frame = class extends Wick.GUIElement {
       this._ghost.draw();
     }
   }
-  onMouseDown(e) {
+  onMouseDown(e, toggleFrame = false) {
     this._clickedEdge = this._mouseOverFrameEdge();
     var playheadPosition = this.model.start + Math.floor(this.localMouse.x / this.gridCellWidth);
     this.model.project.activeTimeline.playheadPosition = playheadPosition;
+    const selection = this.model.project.selection;
     if (this.model.isSelected) {
-      if (e.shiftKey) {
-        this.model.project.selection.deselect(this.model);
+      if (e.shiftKey || toggleFrame) {
+        selection.deselect(this.model);
       }
     } else {
-      if (!e.shiftKey) {
-        this.model.project.selection.clear();
+      if (toggleFrame) {
+        // Add only the tapped frame, without Shift-click's range selection
+        if (selection.types.some(type => type !== 'Frame')) selection.clear();
+        selection.selectMultipleObjects([this.model]);
+      } else {
+        if (!e.shiftKey) selection.clear();
+        selection.select(this.model);
       }
-      this.model.project.selection.select(this.model);
       this.model.parentLayer.activate();
     }
     this.projectWasModified();
@@ -67088,6 +67290,13 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
     super(model);
     this.cursor = 'pointer';
     this.canAutoScrollY = true;
+    this.renameButton = new Wick.GUIElement.ActionButton(model, {
+      icon: 'rename_layer',
+      tooltip: 'Rename Layer',
+      clickFn: () => this.canvas.dispatchEvent(new CustomEvent('wickRenameLayer', {
+        detail: model
+      }))
+    });
     this.hideButton = new Wick.GUIElement.LayerButton(model, {
       toggledTooltip: 'Show Layer',
       untoggledTooltip: 'Hide Layer',
@@ -67166,18 +67375,23 @@ Wick.GUIElement.Layer = class extends Wick.GUIElement {
     ctx.clip();
     ctx.font = "16px " + Wick.GUIElement.LAYER_LABEL_FONT_FAMILY;
     ctx.fillStyle = this.model.isActive ? Wick.GUIElement.LAYER_LABEL_ACTIVE_FONT_COLOR : Wick.GUIElement.LAYER_LABEL_INACTIVE_FONT_COLOR;
-    ctx.fillText(this.model.name, 57, this.gridCellHeight / 2 + 6);
+    ctx.fillText(this.model.name, this.project.usingTouch ? 36 : 57, this.gridCellHeight / 2 + 6);
     ctx.restore();
-
-    // Buttons
-    ctx.save();
-    ctx.translate(20, this.gridCellHeight / 2);
-    this.hideButton.draw(this.model.hidden ? 'eye_closed' : 'eye_open', this.model.hidden);
-    ctx.restore();
-    ctx.save();
-    ctx.translate(40, this.gridCellHeight / 2);
-    this.lockButton.draw(this.model.locked ? 'lock_closed' : 'lock_open', this.model.locked);
-    ctx.restore();
+    if (this.project.usingTouch) {
+      ctx.save();
+      ctx.translate(20, this.gridCellHeight / 2);
+      this.renameButton.draw(true);
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.translate(20, this.gridCellHeight / 2);
+      this.hideButton.draw();
+      ctx.restore();
+      ctx.save();
+      ctx.translate(40, this.gridCellHeight / 2);
+      this.lockButton.draw();
+      ctx.restore();
+    }
 
     // Reordering ghost
     if (this.mouseState === 'down') {
@@ -67890,6 +68104,8 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
     this._mouseHoverTargets = [];
     this._scrollX = 0;
     this._scrollY = 0;
+    this.usingTouch = false;
+    this.multiSelectFrames = false;
     this._popupMenu = null;
     this._onProjectModified = () => {};
     this._onProjectSoftModified = () => {};
@@ -67923,6 +68139,7 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
    * Removes all events from the document and canvas.
    */
   removeAllEventListeners() {
+    this._cancelTouch();
     this._attachedDocumentEvents.forEach(evt => {
       document.removeEventListener(evt.event, evt.fn);
     });
@@ -67945,17 +68162,16 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
     }
     if (!this._mouseEventsAttached) {
       // Mouse events
-      // (Only call these with non-touch devices)
       this.createDocumentEvent('mousemove', e => {
-        if (e.touches) return;
+        if (this._touch) return;
         this._onMouseMove(e);
       }, false);
       this.createDocumentEvent('mouseup', e => {
-        if (e.touches) return;
+        if (this._touch) return;
         this._onMouseUp(e);
       }, false);
       this.createCanvasEvent('mousedown', e => {
-        if (e.touches) return;
+        if (this._touch) return;
         this._timeline_onMouseDown(e);
       }, false);
 
@@ -67971,33 +68187,155 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
       // Scroll events
       $(this._canvas).on('mousewheel', this._onMouseWheel.bind(this));
 
-      // Touch events
-      this.createCanvasEvent('touchstart', e => {
-        e.buttons = 0;
-        e.clientX = e.touches[0].clientX;
-        e.clientY = e.touches[0].clientY;
-        this._touchStartX = e.clientX;
-        this._touchStartY = e.clientY;
-        e.movementX = e.touches[0].movementX;
-        e.movementY = e.touches[0].movementY;
-        this._onMouseMove(e);
-        this._timeline_onMouseDown(e);
-      }, false);
-      this.createDocumentEvent('touchmove', e => {
-        e.buttons = 1;
-        e.clientX = e.touches[0].clientX;
-        e.clientY = e.touches[0].clientY;
-        e.movementX = e.clientX - this._touchStartX;
-        e.movementY = e.clientY - this._touchStartY;
-        this._touchStartX = e.clientX;
-        this._touchStartY = e.clientY;
-        this._onMouseMove(e);
-      }, false);
-      this.createDocumentEvent('touchend', e => {
-        this._onMouseUp(e);
-      }, false);
+      // Use the current pointer so a mouse or pen still works on a touchscreen
+      this._canvas.style.touchAction = 'none';
+      this.createDocumentEvent('pointerdown', e => {
+        if (e.target !== this._canvas) this._setTouchMode(e.pointerType === 'touch');
+      });
+      this.createCanvasEvent('pointerdown', e => {
+        if (e.pointerType !== 'touch') {
+          this._setTouchMode(false);
+          return;
+        }
+        e.preventDefault();
+        if (!e.isPrimary || this._touch) {
+          this._cancelTouch();
+          return;
+        }
+        if (this.canvasClicked) return;
+        this._canvas.setPointerCapture(e.pointerId);
+        this._startTouch(e);
+      });
+      this.createCanvasEvent('pointermove', e => {
+        if (e.pointerId === this._touch?.id) this._moveTouch(e);else if (e.pointerType !== 'touch') this._setTouchMode(false);
+      });
+      this.createCanvasEvent('pointerup', e => {
+        if (e.pointerId === this._touch?.id) this._endTouch(e);
+      });
+      const cancel = e => {
+        if (e.pointerId === this._touch?.id) this._cancelTouch();
+      };
+      this.createCanvasEvent('lostpointercapture', cancel);
+      this.createCanvasEvent('pointercancel', cancel);
       this._mouseEventsAttached = true;
     }
+  }
+  _setTouchMode(touch) {
+    if (this.usingTouch === touch || this._touch) return;
+    this.usingTouch = touch;
+    if (!touch) this.multiSelectFrames = false;
+    this.canvas.dispatchEvent(new CustomEvent('wickTimelineInputChange'));
+    if (this.canvas.offsetWidth) this.draw();
+  }
+  _startTouch(e) {
+    const G = Wick.GUIElement;
+    const wasTouch = this.usingTouch;
+    this._setTouchMode(true);
+    this._onMouseMove({
+      clientX: e.clientX,
+      clientY: e.clientY,
+      buttons: 0
+    });
+    const target = this._getTopMouseTarget();
+    const ruler = target instanceof G.NumberLine;
+    const onPlayhead = ruler && target.mousePlayheadPosition === target.model.playheadPosition;
+    // A first touch on a mouse scrollbar must not edit the frame underneath
+    const scrollbar = !wasTouch && (this._mouse.x >= G.LAYERS_CONTAINER_WIDTH && this._mouse.y >= this.canvas.height - G.SCROLLBAR_SIZE || this.model.activeTimeline.layers.length > 1 && this._mouse.x >= this.canvas.width - G.SCROLLBAR_SIZE && this._mouse.y >= G.BREADCRUMBS_HEIGHT + G.NUMBER_LINE_HEIGHT);
+    const touch = this._touch = {
+      id: e.pointerId,
+      start: e,
+      target,
+      x: this.scrollX,
+      y: this.scrollY,
+      horizontal: this._mouse.x >= G.LAYERS_CONTAINER_WIDTH && this._mouse.y >= G.BREADCRUMBS_HEIGHT,
+      vertical: this._mouse.y >= G.BREADCRUMBS_HEIGHT + G.NUMBER_LINE_HEIGHT,
+      edit: onPlayhead || target instanceof G.OnionSkinRange,
+      moved: scrollbar
+    };
+    if (scrollbar) return;
+
+    // Wait for release to toggle a frame so swipes and hold-to-drag still work
+    touch.selectingFrames = this.multiSelectFrames && (target instanceof G.Frame || target instanceof G.Tween || target instanceof G.FramesContainer);
+
+    // A quick swipe must never select, create or move a frame
+    if (target instanceof G.Layer || target instanceof G.Frame || target instanceof G.Tween || target instanceof G.FramesContainer) {
+      touch.timer = setTimeout(() => {
+        touch.edit = true;
+        if (!touch.selectingFrames) this._timeline_onMouseDown(e);
+      }, 350);
+    }
+  }
+  _moveTouch(e) {
+    const touch = this._touch;
+    const dx = touch.start.clientX - e.clientX;
+    const dy = touch.start.clientY - e.clientY;
+    if (!touch.moved) {
+      if (Math.hypot(dx, dy) < 8) return;
+      clearTimeout(touch.timer);
+      touch.moved = true;
+      if (touch.edit) {
+        if (!this.canvasClicked) this._timeline_onMouseDown(touch.start);
+        // Anchor the edit preview at the original press
+        this._onMouseDrag(touch.start);
+        this.draw();
+      } else {
+        this._mouseHoverTargets = [];
+      }
+    }
+    if (touch.edit) {
+      this._onMouseMove({
+        clientX: e.clientX,
+        clientY: e.clientY,
+        buttons: 1
+      });
+    } else {
+      if (touch.horizontal) this.scrollX = touch.x + dx;
+      if (touch.vertical) this.scrollY = touch.y + dy;
+      this.draw();
+    }
+  }
+  _endTouch(e) {
+    const touch = this._touch;
+    clearTimeout(touch.timer);
+    this._moveTouch(e);
+    if (!touch.moved && touch.selectingFrames) {
+      const target = touch.target;
+      const frame = target instanceof Wick.GUIElement.Tween ? target.model.parentFrame : target.model;
+      if (frame instanceof Wick.Frame) frame.guiElement.onMouseDown(touch.start, true);
+      return this._clearTouch();
+    }
+    if (!touch.moved && !this.canvasClicked) this._timeline_onMouseDown(touch.start);
+    if (touch.moved && touch.edit) {
+      const ghost = touch.target._ghost;
+      // Dropping outside the timeline must not remove any of the dragged frames
+      if (ghost instanceof Wick.GUIElement.FrameGhost && ghost._frames.some(frame => frame.start + ghost.moveCols < 1 || !frame.parentTimeline.layers[frame.parentLayer.index + ghost.moveRows])) return this._cancelTouch();
+      if (ghost instanceof Wick.GUIElement.FrameEdgeGhost && ghost._edge === 'left' && ghost._frames.some(frame => frame.start + ghost.moveCols < 1)) return this._cancelTouch();
+    }
+    if (this.canvasClicked) this._onMouseUp(e);
+    this._clearTouch();
+  }
+  _cancelTouch() {
+    if (!this._touch) return;
+    const {
+      target,
+      timer
+    } = this._touch;
+    clearTimeout(timer);
+    clearInterval(this.autoscrollInterval);
+    this.autoscrollInterval = null;
+    this._isDragging = this.canvasClicked = false;
+    if (target instanceof Wick.GUIElement.FramesContainer) target._selectionBox = null;
+    if (target instanceof Wick.GUIElement.Frame || target instanceof Wick.GUIElement.Tween) target._ghost = null;
+    this._clearTouch();
+  }
+  _clearTouch() {
+    this._touch = null;
+    this._mouse = {
+      x: -1,
+      y: -1
+    };
+    this._mouseHoverTargets = [];
+    this.draw();
   }
 
   /**
@@ -68026,6 +68364,10 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
 
     // Make sure canvas is the correct size
     this.resize();
+    if (this.usingTouch && this.canvas.width && this.canvas.height) {
+      this._scrollX = Math.min(this._scrollX, this.horizontalScrollSpace);
+      this._scrollY = Math.min(this._scrollY, this.verticalScrollSpace);
+    }
 
     // Reset drawn objects list
     this._drawnElements = [];
@@ -68102,6 +68444,11 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
    * @type {number}
    */
   get horizontalScrollSpace() {
+    if (this.usingTouch) {
+      // Leave room to add frames beyond the last occupied cell
+      const width = this.canvas.width - Wick.GUIElement.LAYERS_CONTAINER_WIDTH;
+      return Math.max(0, this.model.activeTimeline.length * this.gridCellWidth - width / 2);
+    }
     return this.model.activeTimeline.length * this.gridCellWidth * 3 + 500;
   }
 
@@ -68110,6 +68457,11 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
    * @type {number}
    */
   get verticalScrollSpace() {
+    if (this.usingTouch) {
+      const footer = Wick.GUIElement.IS_MOBILE ? 0 : Wick.GUIElement.SCROLLBAR_SIZE;
+      const height = this.canvas.height - Wick.GUIElement.BREADCRUMBS_HEIGHT - Wick.GUIElement.NUMBER_LINE_HEIGHT - footer;
+      return Math.max(0, (this.model.activeTimeline.layers.length + 1) * this.gridCellHeight - height);
+    }
     return this.model.activeTimeline.layers.length * this.gridCellHeight + this.gridCellHeight * 2;
   }
 
@@ -68184,7 +68536,7 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
   checkForPlayheadAutoscroll() {
     var scrollWidth = this.canvas.width;
     scrollWidth -= Wick.GUIElement.LAYERS_CONTAINER_WIDTH;
-    scrollWidth -= Wick.GUIElement.SCROLLBAR_SIZE;
+    if (!this.usingTouch) scrollWidth -= Wick.GUIElement.SCROLLBAR_SIZE;
     scrollWidth -= this.gridCellWidth;
     var scrollMin = this.scrollX;
     var scrollMax = this.scrollX + scrollWidth;
@@ -68273,10 +68625,10 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
     }
     this.canvasClicked = false;
     this._isDragging = false;
-    this.draw();
-
-    // Call mousemove so that the next mouse targets can be found without having to move the mouse again
-    this._onMouseMove(e);
+    if (!this._touch) {
+      this.draw();
+      this._onMouseMove(e);
+    }
     clearInterval(this.autoscrollInterval);
     this.autoscrollInterval = null;
   }
@@ -68297,6 +68649,7 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
    * @param {*} e 
    */
   _onMouseWheel(e) {
+    this._setTouchMode(false);
     e.preventDefault();
     if (!this.model.isPublished) {
       // Modifier + scroll (zoom instead of scroll if ctrl/ cmmd/ alt keys)
@@ -68325,9 +68678,10 @@ Wick.GUIElement.Project = class extends Wick.GUIElement {
     if (this.autoscrollInterval) return;
     this.autoscrollInterval = setInterval(() => {
       var left = Wick.GUIElement.LAYERS_CONTAINER_WIDTH;
-      var right = this.canvas.width - Wick.GUIElement.SCROLLBAR_SIZE;
+      var scrollbar = this.usingTouch ? 0 : Wick.GUIElement.SCROLLBAR_SIZE;
+      var right = this.canvas.width - scrollbar;
       var top = Wick.GUIElement.NUMBER_LINE_HEIGHT + Wick.GUIElement.BREADCRUMBS_HEIGHT;
-      var bottom = this.canvas.height - Wick.GUIElement.SCROLLBAR_SIZE;
+      var bottom = this.canvas.height - scrollbar;
       var distFromLeft = this._mouse.x - left;
       var distFromRight = this._mouse.x - right;
       var distFromTop = this._mouse.y - top;
@@ -68683,22 +69037,10 @@ Wick.GUIElement.Timeline = class extends Wick.GUIElement {
     // Action buttons
     this.actionButtonsContainer.draw();
     ctx.restore();
-
-    // Scrollbars
-    ctx.save();
-    ctx.translate(Wick.GUIElement.LAYERS_CONTAINER_WIDTH, Wick.GUIElement.BREADCRUMBS_HEIGHT + Wick.GUIElement.NUMBER_LINE_HEIGHT);
-    ctx.save();
-    ctx.translate(0, this.canvas.height - this.currentTranslation.y - Wick.GUIElement.SCROLLBAR_SIZE);
-    this.horizontalScrollbar.draw();
-    ctx.restore();
-    ctx.save();
-    ctx.translate(this.canvas.width - this.currentTranslation.x - Wick.GUIElement.SCROLLBAR_SIZE, 0);
-    this.verticalScrollbar.draw();
-    ctx.restore();
-    ctx.restore();
+    if (!this.project.usingTouch) this._drawScrollbars();
 
     // Breadcrumbs
-    this.breadcrumbs.draw();
+    if (Wick.GUIElement.BREADCRUMBS_HEIGHT) this.breadcrumbs.draw();
 
     // Drop shadows
     ctx.save();
@@ -68710,6 +69052,17 @@ Wick.GUIElement.Timeline = class extends Wick.GUIElement {
     ctx.beginPath();
     ctx.rect(0, 0, 1, this.canvas.height);
     ctx.fill();
+    ctx.restore();
+  }
+  _drawScrollbars() {
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.translate(Wick.GUIElement.LAYERS_CONTAINER_WIDTH, this.canvas.height - Wick.GUIElement.SCROLLBAR_SIZE);
+    this.horizontalScrollbar.draw();
+    ctx.restore();
+    ctx.save();
+    ctx.translate(this.canvas.width - Wick.GUIElement.SCROLLBAR_SIZE, Wick.GUIElement.BREADCRUMBS_HEIGHT + Wick.GUIElement.NUMBER_LINE_HEIGHT);
+    this.verticalScrollbar.draw();
     ctx.restore();
   }
 };

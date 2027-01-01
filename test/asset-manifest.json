@@ -1,7 +1,7 @@
 {
   "files": {
-    "main.css": "/test/static/css/main.bec091d6.css",
-    "main.js": "/test/static/js/main.2118cc4b.js",
+    "main.css": "/test/static/css/main.bb61523e.css",
+    "main.js": "/test/static/js/main.09ca37c3.js",
     "static/media/cs_fireball.png": "/test/static/media/cs_fireball.c886cfdfddf96e4bf0df.png",
     "static/media/search.svg": "/test/static/media/search.d413dfd79072d9395349300cb7fde8a7.svg",
     "static/media/layersDropdown.png": "/test/static/media/layersDropdown.2e1ace034119a56320ac.png",
@@ -65,6 +65,7 @@
     "static/media/backwards.svg": "/test/static/media/backwards.d09f9604af6d9ba00e708c0622bf1174.svg",
     "static/media/forwards.svg": "/test/static/media/forwards.9ab19691efc486ad037c93bdd13cf69a.svg",
     "static/media/scale.svg": "/test/static/media/scale.51aa5d1e20b99638e9b5a9df7da36712.svg",
+    "static/media/shapes.svg": "/test/static/media/shapes.9d3278abf8caafd3f1d6aa306ee46caa.svg",
     "static/media/size.svg": "/test/static/media/size.1b2074748a1602b292388efdadf4bfa2.svg",
     "static/media/duplicate.svg": "/test/static/media/duplicate.95e1520e68e7bc638461cb0d831b7db6.svg",
     "static/media/mascot.svg": "/test/static/media/mascot.b4325a1e30cb40e05506ac06250156c4.svg",
@@ -77,7 +78,9 @@
     "static/media/github-logo-white.svg": "/test/static/media/github-logo-white.d8c4b7c75b1fd94b0b7c706dba90ed45.svg",
     "static/media/project.svg": "/test/static/media/project.0cfcee2ac5c4c08ca62c63242760ea3d.svg",
     "static/media/zoomout.svg": "/test/static/media/zoomout.c3d09c2f830303f63b8a72a5ed7d5c99.svg",
+    "static/media/edit-filled.svg": "/test/static/media/edit-filled.06ffd629f10299106b8432b776d181d4.svg",
     "static/media/intersect.svg": "/test/static/media/intersect.70dae5f85cfd80e34c2cac292af5ca82.svg",
+    "static/media/pointer-plus.svg": "/test/static/media/pointer-plus.19fa01a8493398e0490cc55cc353b053.svg",
     "static/media/name.svg": "/test/static/media/name.a74863510bbfc862dd464e2dd68d9359.svg",
     "static/media/eraser.svg": "/test/static/media/eraser.1a434501792e129858e0a03f2f082a8b.svg",
     "static/media/strokecolor.svg": "/test/static/media/strokecolor.d3bed2c88af5a2c18163d457ffea0b36.svg",
@@ -140,7 +143,9 @@
     "static/media/button.svg": "/test/static/media/button.32465ab313ae5618e3b8701af5445096.svg",
     "static/media/moreactions.svg": "/test/static/media/moreactions.38a742f797c9056b71f87e7806ced2d6.svg",
     "static/media/object.svg": "/test/static/media/object.35e26d51370fb0e8d886399140186977.svg",
+    "static/media/asset-icon-active.svg": "/test/static/media/asset-icon-active.54295cfd827d988b9f0894d7eaf9ec83.svg",
     "static/media/tween.svg": "/test/static/media/tween.e521f3d9bd94ec87dcf1f59b7f63f21e.svg",
+    "static/media/asset-icon.svg": "/test/static/media/asset-icon.011da10eaf4be4e8c905984600da72fe.svg",
     "static/media/brushresolution.svg": "/test/static/media/brushresolution.7a454dcdc59307b68fe8d1611bba51e9.svg",
     "static/media/check.svg": "/test/static/media/check.6cf3a6fae625cb7e400a59a3aafa7b4f.svg",
     "static/media/brushrandomrotation.svg": "/test/static/media/brushrandomrotation.70b5becbf7cbb16bfa2d1ac9fdb61e3d.svg",
@@ -166,8 +171,6 @@
     "static/media/add-icon-dark.svg": "/test/static/media/add-icon-dark.8d759ba839748c81ffa5ddc7f1d17c5f.svg",
     "static/media/back.svg": "/test/static/media/back.f941c406187184626e928451cc861eaa.svg",
     "static/media/brushspacing.svg": "/test/static/media/brushspacing.0e32149625216050edc7039396536bf1.svg",
-    "static/media/asset-icon-active.svg": "/test/static/media/asset-icon-active.eb9718c4019a36a23079b3d8ae5959d6.svg",
-    "static/media/asset-icon.svg": "/test/static/media/asset-icon.eb236997ad0b4bd7b6451a58e82111c5.svg",
     "static/media/strokewidth-icon.svg": "/test/static/media/strokewidth-icon.0d04eb0b8a27d8bea42eb4fc2e92366a.svg",
     "static/media/play.svg": "/test/static/media/play.71668d327a5c83237fa49fafa08e6d56.svg",
     "static/media/patreon-logo-white.svg": "/test/static/media/patreon-logo-white.ae78b0c7cb1fa8718bd41221dfc71ba5.svg",
@@ -194,7 +197,7 @@
     "static/media/shear-icon.svg": "/test/static/media/shear-icon.996b82d45e069332a4b20e8f32b0e685.svg"
   },
   "entrypoints": [
-    "static/css/main.bec091d6.css",
-    "static/js/main.2118cc4b.js"
+    "static/css/main.bb61523e.css",
+    "static/js/main.09ca37c3.js"
   ]
 }

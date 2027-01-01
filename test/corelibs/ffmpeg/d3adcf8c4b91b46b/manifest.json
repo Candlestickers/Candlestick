@@ -1,0 +1,10 @@
+{
+  "revision": "d3adcf8c4b91b46b",
+  "worker": "814.ffmpeg.js",
+  "files": {
+    "ffmpeg.umd.js": "ad4cfe957589995dea03fc8de1fd5e9f5cb4558a7282913172203082a65bbfaa",
+    "814.ffmpeg.js": "976f4174ae7da80c0d4f9523ee6dde3ecbce7dc2ee392b2a5322049abb9b8627",
+    "ffmpeg-core.js": "b266ab5b952555881dd6310663986994a182acb2b7ff25cf10a25f7a37ac2b21",
+    "ffmpeg-core.wasm": "9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7"
+  }
+}
