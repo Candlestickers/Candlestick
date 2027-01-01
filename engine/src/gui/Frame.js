@@ -183,7 +183,9 @@ Wick.GUIElement.Frame = class extends Wick.GUIElement {
         this._clickedEdge = this._mouseOverFrameEdge();
 
         var playheadPosition = this.model.start + Math.floor(this.localMouse.x / this.gridCellWidth);
+        var prevPlayheadPosition = this.model.project.activeTimeline.playheadPosition;
         this.model.project.activeTimeline.playheadPosition = playheadPosition;
+        if (playheadPosition !== prevPlayheadPosition) this.model.project.playAudioScrubSounds();
 
         const selection = this.model.project.selection;
         if(this.model.isSelected) {
