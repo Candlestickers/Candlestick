@@ -148,16 +148,18 @@ Wick.GUIElement.Frame = class extends Wick.GUIElement {
             var framerate = this.model.project.framerate;
             var sound = this.model.sound;
             var waveform = sound.waveform;
+            // Waveform may not have loaded yet
+            if (waveform) {
+                var soundLengthMS = sound.duration * 1000;
+                var frameLengthMS = (1 / framerate) * this.model.length * 1000;
 
-            var soundLengthMS = sound.duration * 1000;
-            var frameLengthMS = (1 / framerate) * this.model.length * 1000;
+                var frameLengthPx = this.model.length * this.gridCellWidth;
+                var startPx = (this.model.soundStart / soundLengthMS) * 1200;
+                var cropPx = (frameLengthMS / soundLengthMS) * 1200; // base waveform image size: 1200px
 
-            var frameLengthPx = this.model.length * this.gridCellWidth;
-            var startPx = (this.model.soundStart / soundLengthMS) * 1200;
-            var cropPx = (frameLengthMS / soundLengthMS) * 1200; // base waveform image size: 1200px
-
-            var volumeCropAmt = (waveform.height/2)*(1-(1/this.model.soundVolume));
-            ctx.drawImage(waveform, startPx, volumeCropAmt, cropPx, waveform.height-volumeCropAmt*2, 0, 0, frameLengthPx, this.gridCellHeight);
+                var volumeCropAmt = (waveform.height/2)*(1-(1/this.model.soundVolume));
+                ctx.drawImage(waveform, startPx, volumeCropAmt, cropPx, waveform.height-volumeCropAmt*2, 0, 0, frameLengthPx, this.gridCellHeight);
+            }
         } else if (this.model.tweens.length > 0) {
             // Tweens
 
@@ -181,7 +183,9 @@ Wick.GUIElement.Frame = class extends Wick.GUIElement {
         this._clickedEdge = this._mouseOverFrameEdge();
 
         var playheadPosition = this.model.start + Math.floor(this.localMouse.x / this.gridCellWidth);
+        var prevPlayheadPosition = this.model.project.activeTimeline.playheadPosition;
         this.model.project.activeTimeline.playheadPosition = playheadPosition;
+        if (playheadPosition !== prevPlayheadPosition) this.model.project.playAudioScrubSounds();
 
         if(this.model.isSelected) {
             if(e.shiftKey) {
